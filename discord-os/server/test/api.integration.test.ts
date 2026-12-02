@@ -88,6 +88,11 @@ describe.skipIf(!run)('API (End-to-End)', () => {
         const g = await prisma.giveaway.update({ where: { id: params.id }, data: { status: 'ACTIVE', messageId: '910000000000000999' } });
         return { id: g.id, status: g.status };
       }
+      if (method === 'election.publish') return prisma.election.update({ where: { id: params.id }, data: { messageId: '910000000000000901' } });
+      if (method === 'election.refresh') return { ok: true };
+      if (method === 'resolution.publish') return prisma.resolution.update({ where: { id: params.id }, data: { messageId: '910000000000000902' } });
+      if (method === 'reactionroles.publish') return { ...(await prisma.rolePanel.update({ where: { id: params.id }, data: { messageId: '910000000000000903' } })), warnings: [] };
+      if (method === 'reactionroles.unpublish') return { ok: true };
       if (method === 'message.send') return { messageId: '910000000000000123', url: 'https://discord.com/channels/x' };
       throw new Error(`unerwartet: ${method}`);
     });
@@ -104,6 +109,9 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     await fakeBot?.close();
     await prisma.automation.deleteMany({ where: { guildId } });
     await prisma.giveaway.deleteMany({ where: { guildId } });
+    await prisma.election.deleteMany({ where: { guildId } });
+    await prisma.resolution.deleteMany({ where: { guildId } });
+    await prisma.rolePanel.deleteMany({ where: { guildId } });
     await prisma.shopItem.deleteMany({ where: { guildId } });
     await prisma.guild.deleteMany({ where: { id: guildId } });
     await prisma.dashboardPermission.deleteMany({ where: { guildId } });
@@ -201,6 +209,38 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     expect(stats.body).toMatchObject({ total: 1, totalEntries: 3, uniqueParticipants: 3 });
     expect((await req('POST', `/guilds/${guildId}/giveaways`, { channelId: '910000000000000050', prize: 'X', endsAt: new Date(Date.now() - 1000).toISOString() })).status).toBe(400);
     expect((await req('DELETE', `/guilds/${guildId}/giveaways/${id}`)).status).toBe(200);
+  });
+
+  it('RAD-Wahl: Erstellen, Kandidaten, geheime Stimmen (nur Summen sichtbar)', async () => {
+    const bad = await req('POST', `/guilds/${guildId}/elections`, { title: 'RAD', channelId: '910000000000000050', nominationHours: 48, votingHours: 48, repeatDays: 2 });
+    expect(bad.status).toBe(400);
+    const created = await req('POST', `/guilds/${guildId}/elections`, { title: 'RAD-Wahl', channelId: '910000000000000050', seats: 2, votesPerVoter: 2, termDays: 90, repeatDays: 90 });
+    expect(created.status).toBe(201);
+    expect(created.body.status).toBe('NOMINATION');
+    expect(created.body.messageId).toBe('910000000000000901');
+    const id = created.body.id;
+    const added = await req('POST', `/guilds/${guildId}/elections/${id}/candidates`, { userId: '910000000000000201', statement: 'Ich mach das!' });
+    expect(added.body.candidates).toHaveLength(1);
+    await prisma.election.update({ where: { id }, data: { status: 'VOTING' } });
+    await prisma.electionVote.create({ data: { electionId: id, voterHash: 'a'.repeat(64), candidateIds: ['910000000000000201'] } });
+    const detail = await req('GET', `/guilds/${guildId}/elections/${id}`);
+    expect(detail.body.turnout).toBe(1);
+    // Die API gibt keine einzelnen Stimmen heraus
+    expect(JSON.stringify(detail.body)).not.toContain('a'.repeat(64));
+    expect(detail.body.votes).toBeUndefined();
+    expect((await req('DELETE', `/guilds/${guildId}/elections/${id}`)).status).toBe(400);
+  });
+
+  it('Beschlüsse und Rollen-Panels', async () => {
+    const r = await req('POST', `/guilds/${guildId}/resolutions`, { title: 'Neuer Clip-Kanal', channelId: '910000000000000050', majority: 'two_thirds', quorum: 3, hours: 12 });
+    expect(r.status).toBe(201);
+    const list = await req('GET', `/guilds/${guildId}/resolutions`);
+    expect(list.body[0]).toMatchObject({ title: 'Neuer Clip-Kanal', status: 'OPEN', votesCast: 0, outcome: null });
+    const panel = await req('POST', `/guilds/${guildId}/role-panels`, { channelId: '910000000000000050', title: 'Spiele', roles: [{ roleId: '910000000000000070', label: 'Minecraft', emoji: '⛏️' }] });
+    expect(panel.status).toBe(201);
+    expect(panel.body.messageId).toBe('910000000000000903');
+    expect((await req('POST', `/guilds/${guildId}/role-panels`, { channelId: '910000000000000050', title: 'Leer', roles: [] })).status).toBe(400);
+    expect((await req('DELETE', `/guilds/${guildId}/role-panels/${panel.body.id}`)).status).toBe(200);
   });
 
   it('Control Center liefert Systemstatus und Warnungen', async () => {

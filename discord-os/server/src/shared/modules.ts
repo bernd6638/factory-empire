@@ -358,6 +358,95 @@ export const voiceaiSchema = z.object({
   announceJoin: z.boolean().default(true),
 });
 
+// ─────────────── Wahlen & Beschlüsse (RAD) ───────────────
+export const electionsSchema = z.object({
+  /** Wird bei neuen Wahlen und Beschlüssen erwähnt */
+  pingRoleId: optId,
+  /** Zwischenstand (Anzahl abgegebener Stimmen) in der Wahlnachricht anzeigen */
+  showTurnout: z.boolean().default(true),
+  /** Gewählte per DM benachrichtigen */
+  dmWinners: z.boolean().default(true),
+  /** Kanal für Ergebnisprotokolle (zusätzlich zum Wahlkanal) */
+  archiveChannelId: optId,
+  color: color.default('#5865ff'),
+});
+
+// ─────────────── Reaktionsrollen ───────────────
+export const reactionrolesSchema = z.object({
+  /** Kurze Bestätigung nach jeder Auswahl */
+  confirm: z.boolean().default(true),
+  /** Rollenänderungen im Server-Log protokollieren */
+  log: z.boolean().default(false),
+});
+
+// ─────────────── Verifizierung ───────────────
+export const verificationSchema = z.object({
+  mode: z.enum(['button', 'captcha']).default('button'),
+  verifiedRoleId: optId,
+  /** Wird beim Beitritt vergeben und nach der Verifizierung entfernt */
+  unverifiedRoleId: optId,
+  /** Konten jünger als X Tage können sich nicht verifizieren (0 = aus) */
+  minAccountAgeDays: z.number().int().min(0).max(365).default(0),
+  /** Nicht verifizierte Mitglieder nach X Minuten kicken (0 = nie) */
+  kickAfterMinutes: z.number().int().min(0).max(10080).default(0),
+  logChannelId: optId,
+  panel: z
+    .object({
+      channelId: optId,
+      messageId: optId,
+      title: text(256, '✅ Verifizierung'),
+      description: text(2000, 'Willkommen! Klicke auf den Button, um zu bestätigen, dass du ein Mensch bist und die Regeln akzeptierst. Danach siehst du alle Kanäle.'),
+      buttonLabel: text(80, 'Verifizieren'),
+      color: color.default('#22c55e'),
+    })
+    .prefault({}),
+});
+
+// ─────────────── Starboard ───────────────
+export const starboardSchema = z.object({
+  channelId: optId,
+  emoji: text(64, '⭐'),
+  threshold: z.number().int().min(1).max(100).default(3),
+  allowSelfStar: z.boolean().default(false),
+  ignoreBots: z.boolean().default(true),
+  ignoredChannelIds: ids,
+  /** Beitrag wieder entfernen, wenn die Sterne unter die Schwelle fallen */
+  removeBelowThreshold: z.boolean().default(true),
+  color: color.default('#facc15'),
+});
+
+// ─────────────── Zähl-Kanal ───────────────
+export const countingSchema = z.object({
+  channelId: optId,
+  allowSameUserTwice: z.boolean().default(false),
+  resetOnFail: z.boolean().default(true),
+  /** Rechnungen wie "5*4+1" zulassen */
+  allowMath: z.boolean().default(true),
+  /** Falsche Nachrichten löschen statt nur zu markieren (nur ohne Reset sinnvoll) */
+  deleteWrong: z.boolean().default(false),
+  /** Bestimmte Zahlen besonders feiern (Rekord, jede 100) */
+  celebrate: z.boolean().default(true),
+});
+
+// ─────────────── Statistik-Kanäle & Wochenbericht ───────────────
+export const serverstatsSchema = z.object({
+  channels: z
+    .array(z.object({ channelId: snowflake, template: z.string().min(1).max(100) }))
+    .max(10)
+    .default(() => []),
+  weeklyReport: z
+    .object({
+      enabled: z.boolean().default(false),
+      channelId: optId,
+      /** 0 = Sonntag … 6 = Samstag */
+      weekday: z.number().int().min(0).max(6).default(0),
+      hour: z.number().int().min(0).max(23).default(18),
+      timezone: text(64, 'Europe/Berlin'),
+      topCount: z.number().int().min(3).max(10).default(5),
+    })
+    .prefault({}),
+});
+
 // ─────────────── Registry ───────────────
 
 export const MODULES = {
@@ -440,6 +529,54 @@ export const MODULES = {
     category: 'Werkzeuge',
     defaultEnabled: false,
     schema: voiceaiSchema,
+  },
+  elections: {
+    name: 'Wahlen & Beschlüsse',
+    description: 'Geheime RAD-Wahlen mit Kandidatur, Amtszeiten und automatischer Rollenvergabe sowie Ja/Nein-Beschlüsse mit Quorum.',
+    icon: 'Vote',
+    category: 'Community',
+    defaultEnabled: true,
+    schema: electionsSchema,
+  },
+  reactionroles: {
+    name: 'Reaktionsrollen',
+    description: 'Rollen-Panels mit Buttons oder Auswahlmenü – Mitglieder wählen ihre Rollen selbst.',
+    icon: 'MousePointerClick',
+    category: 'Community',
+    defaultEnabled: true,
+    schema: reactionrolesSchema,
+  },
+  verification: {
+    name: 'Verifizierung',
+    description: 'Neue Mitglieder bestätigen per Button oder Code, dass sie Menschen sind – Schutz vor Bots und Raids.',
+    icon: 'ShieldCheck',
+    category: 'Sicherheit',
+    defaultEnabled: false,
+    schema: verificationSchema,
+  },
+  starboard: {
+    name: 'Starboard',
+    description: 'Nachrichten mit genug ⭐-Reaktionen landen automatisch in der Hall of Fame.',
+    icon: 'Star',
+    category: 'Community',
+    defaultEnabled: false,
+    schema: starboardSchema,
+  },
+  counting: {
+    name: 'Zähl-Kanal',
+    description: 'Gemeinsam hochzählen – mit Rekorden, Rechenaufgaben und Fehlerkontrolle.',
+    icon: 'Hash',
+    category: 'Community',
+    defaultEnabled: false,
+    schema: countingSchema,
+  },
+  serverstats: {
+    name: 'Statistik-Kanäle',
+    description: 'Live-Zähler als Kanalnamen (Mitglieder, Online, Boosts …) und ein automatischer Wochenbericht.',
+    icon: 'BarChart3',
+    category: 'Werkzeuge',
+    defaultEnabled: false,
+    schema: serverstatsSchema,
   },
   voice: {
     name: 'Voice-Manager',

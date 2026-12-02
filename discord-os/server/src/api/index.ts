@@ -31,6 +31,8 @@ import { messagesRouter } from './routes/messages';
 import { giveawaysRouter } from './routes/giveaways';
 import { controlRouter } from './routes/control';
 import { voiceaiRouter } from './routes/voiceai';
+import { electionsRouter, resolutionsRouter } from './routes/elections';
+import { communityRouter, rolePanelsRouter } from './routes/community';
 
 const log = childLogger('api');
 
@@ -103,6 +105,10 @@ export function createApp() {
   guild.use('/modules', modulesRouter);
   guild.use('/settings', settingsRouter);
   guild.use('/messages', messagesRouter);
+  guild.use('/elections', electionsRouter);
+  guild.use('/resolutions', resolutionsRouter);
+  guild.use('/role-panels', rolePanelsRouter);
+  guild.use('/community', communityRouter);
   guild.use('/giveaways', giveawaysRouter);
   guild.use('/control', controlRouter);
   guild.use('/voiceai', voiceaiRouter);

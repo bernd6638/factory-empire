@@ -22,6 +22,9 @@ const LogsPage = lazy(() => import('./pages/Logs'));
 const PluginsPage = lazy(() => import('./pages/Plugins'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const MessagesPage = lazy(() => import('./pages/Messages'));
+const ElectionsPage = lazy(() => import('./pages/Elections'));
+const RolePanelsPage = lazy(() => import('./pages/RolePanels'));
+const CommunityPage = lazy(() => import('./pages/Community'));
 
 function NotFound() {
   return (
@@ -56,6 +59,9 @@ export function App() {
           <Route index element={<Suspense fallback={<LoadingBlock />}><ControlCenterPage /></Suspense>} />
           <Route path="analytics" element={<Suspense fallback={<LoadingBlock />}><DashboardPage /></Suspense>} />
           <Route path="voiceai" element={<Suspense fallback={<LoadingBlock />}><VoiceAIPage /></Suspense>} />
+          <Route path="elections" element={<Suspense fallback={<LoadingBlock />}><ElectionsPage /></Suspense>} />
+          <Route path="roles" element={<Suspense fallback={<LoadingBlock />}><RolePanelsPage /></Suspense>} />
+          <Route path="community" element={<Suspense fallback={<LoadingBlock />}><CommunityPage /></Suspense>} />
           <Route path="giveaways" element={<Suspense fallback={<LoadingBlock />}><GiveawaysPage /></Suspense>} />
           <Route path="server" element={<Suspense fallback={<LoadingBlock />}><ServerPage /></Suspense>} />
           <Route path="members" element={<Suspense fallback={<LoadingBlock />}><MembersPage /></Suspense>} />

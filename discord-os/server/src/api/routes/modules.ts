@@ -41,6 +41,12 @@ async function dataStats(guildId: string, key: ModuleKey): Promise<Record<string
       return { Regeln: await prisma.automation.count({ where: { guildId } }), Erinnerungen: await prisma.reminder.count({ where: { guildId, done: false } }) };
     case 'giveaways':
       return { Gewinnspiele: await prisma.giveaway.count({ where: { guildId } }), Teilnahmen: await prisma.giveawayEntry.count({ where: { giveaway: { guildId } } }) };
+    case 'elections':
+      return { Wahlen: await prisma.election.count({ where: { guildId } }), Beschlüsse: await prisma.resolution.count({ where: { guildId } }) };
+    case 'reactionroles':
+      return { Panels: await prisma.rolePanel.count({ where: { guildId } }) };
+    case 'starboard':
+      return { 'Starboard-Beiträge': await prisma.starboardEntry.count({ where: { guildId, starboardMessageId: { not: null } } }) };
     case 'voice':
       return { 'Aktive temporäre Kanäle': await prisma.tempVoiceChannel.count({ where: { guildId } }) };
     default:
@@ -186,6 +192,19 @@ modulesRouter.post('/:key/data/reset', guildAccess('OWNER'), async (req, res) =>
       await prisma.reminder.deleteMany({ where: { guildId } });
       await prisma.moduleData.deleteMany({ where: { guildId, moduleKey: 'automation' } });
       await apiBus().publishConfigChange(guildId, 'automation');
+      break;
+    case 'elections':
+      await prisma.election.deleteMany({ where: { guildId, status: { in: ['ENDED', 'CANCELLED'] } } });
+      await prisma.resolution.deleteMany({ where: { guildId, status: { in: ['ENDED', 'CANCELLED'] } } });
+      break;
+    case 'starboard':
+      await prisma.starboardEntry.deleteMany({ where: { guildId } });
+      break;
+    case 'counting':
+    case 'verification':
+    case 'serverstats':
+      await prisma.moduleData.deleteMany({ where: { guildId, moduleKey: key } });
+      await apiBus().publishConfigChange(guildId, key);
       break;
     default:
       throw new HttpError(400, 'Dieses Modul speichert keine zurücksetzbaren Daten.', 'VALIDATION');

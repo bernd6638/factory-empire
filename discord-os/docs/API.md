@@ -86,6 +86,26 @@ Zugriffsstufen: **V** = Betrachter, **M** = Moderator, **A** = Admin, **O** = Be
 | GET · POST · DELETE | `/guilds/:id/settings/permissions[/:pid]` | A | Dashboard-Berechtigungen (Admin-Stufe nur durch Besitzer) |
 | GET | `/guilds/:id/settings/audit?page` | A | Audit-Log |
 
+## Wahlen, Beschlüsse, Rollen-Panels, Community-Tools
+
+Alle Pfade unter `/api/guilds/:guildId`. Lesen ab Moderator, Ändern ab Admin.
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| GET/POST | `/elections` | Wahlen auflisten / starten (`title, channelId, roleId, seats, votesPerVoter, nominationHours, votingHours, voterRoleIds, candidateRoleIds, minMemberDays, replaceRole, termDays, repeatDays, candidates`) |
+| GET/PATCH/DELETE | `/elections/:id` | Details (nur Summen, keine Einzelstimmen) / bearbeiten / löschen |
+| POST/DELETE | `/elections/:id/candidates[/:userId]` | Kandidat eintragen / entfernen (nur während der Kandidatur) |
+| POST | `/elections/:id/start-voting` · `/end` · `/cancel` | Phasen manuell steuern |
+| GET/POST | `/resolutions` | Beschlüsse auflisten / starten (`title, channelId, voterRoleIds, majority, quorum, hours`) |
+| POST/DELETE | `/resolutions/:id/end` · `/cancel` · `/:id` | auszählen / zurückziehen / löschen |
+| GET/POST | `/role-panels` | Rollen-Panels auflisten / erstellen und senden |
+| PUT/DELETE | `/role-panels/:id` | ändern (Nachricht wird aktualisiert) / löschen |
+| POST | `/role-panels/:id/publish` | erneut senden |
+| GET/POST | `/community/verification` · `/verification/publish` | Status und Statistik / Panel senden |
+| GET | `/community/starboard` | Hall of Fame und Top-Autoren |
+| GET/POST | `/community/counting` · `/counting/set` · `/counting/reset-stats` | Zählstand / setzen / Statistik löschen |
+| GET/POST | `/community/serverstats/preview` · `/refresh` · `/channels` · `/report` | Platzhalterwerte / sofort aktualisieren / Zähler-Kanal anlegen / Wochenbericht jetzt senden |
+
 ## WebSocket `/ws`
 
 Die Verbindung wird über das Session-Cookie authentifiziert.

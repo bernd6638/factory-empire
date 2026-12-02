@@ -22,6 +22,12 @@ import { loggingModule } from './modules/logging';
 import { messagesModule } from './modules/messages';
 import { giveawaysModule } from './modules/giveaways';
 import { voiceaiModule } from './modules/voiceai';
+import { electionsModule } from './modules/elections';
+import { reactionrolesModule } from './modules/reactionroles';
+import { verificationModule } from './modules/verification';
+import { starboardModule } from './modules/starboard';
+import { countingModule, clearCountingCache } from './modules/counting';
+import { serverstatsModule } from './modules/serverstats';
 
 const log = childLogger('bot');
 
@@ -80,7 +86,7 @@ export async function startBot(): Promise<() => Promise<void>> {
   };
 
   const manager = new ModuleManager(ctx);
-  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule);
+  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule, electionsModule, reactionrolesModule, verificationModule, starboardModule, countingModule, serverstatsModule);
   manager.register({
     id: 'core',
     rpc: {
@@ -97,6 +103,7 @@ export async function startBot(): Promise<() => Promise<void>> {
   await bus.onConfigChange(({ guildId, module }) => {
     config.invalidate(guildId, module);
     if (module === 'automation' || module === '*') invalidateAutomationCache(guildId);
+    if (module === 'counting' || module === '*') clearCountingCache(guildId);
   });
   await bus.serveRpc((method, params) => manager.handleRpc(method, params));
 

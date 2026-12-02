@@ -148,6 +148,38 @@ Gewinnspiele werden im Dashboard erstellt: Preis, Beschreibung, Bild, Farbe, Anz
 - **Dashboard:** aktive, geplante, beendete und archivierte Gewinnspiele mit Live-Countdown und Live-Teilnehmerzahl. Pro Gewinnspiel ein Teilnahmeverlauf (Diagramm), eine Teilnehmerliste mit Suche und eine Gewinnerübersicht. Dazu Statistiken: Teilnahmen, einzigartige Teilnehmer, Top-Teilnehmer.
 - **Einstellungen:** Button-Text und -Emoji, Rolle, die beim Start angepingt wird, Gewinner-DM sowie Vorlagen für die Bekanntgabe und die Erinnerung.
 
+## RAD & Wahlen (Wahlen & Beschlüsse)
+
+**Wahlen** werden im Dashboard unter „RAD & Wahlen“ gestartet. Die Vorlage „RAD-Wahl alle 3 Monate“ füllt alles passend aus.
+
+1. **Kandidatur:** Mitglieder klicken in Discord auf „Kandidieren“ und stellen sich kurz vor. „Zurückziehen“ beendet die Kandidatur. Admins können Kandidaten auch im Dashboard eintragen oder entfernen.
+2. **Abstimmung:** Startet automatisch nach der Kandidaturphase. „Abstimmen“ öffnet eine nur für dich sichtbare Auswahl mit so vielen Stimmen, wie eingestellt sind. Die Stimme lässt sich bis zum Ende ändern.
+3. **Auszählung:** Gewählt sind die Kandidaten mit den meisten Stimmen. Bei Gleichstand entscheidet die frühere Kandidatur. Der Bot verkündet das Ergebnis und vergibt die Rolle. Mit „Bisherige Rolleninhaber ersetzen“ verlieren nicht Gewählte die Rolle.
+4. **Amtszeit & Wiederholung:** Nach Ablauf der Amtszeit wird die Rolle entzogen, außer jemand wurde inzwischen wiedergewählt. Mit „Automatisch wiederholen“ (z. B. 90 Tage) startet die nächste Wahl von selbst.
+
+- **Geheim:** Pro Stimme wird nur `HMAC-SHA256(ENCRYPTION_KEY, "election:<id>:<userId>")` gespeichert. So erkennt der Bot doppelte Stimmen, aber niemand kann sehen, wer wen gewählt hat – auch kein Admin, auch nicht in der Datenbank. Das Dashboard zeigt nur Summen und den Zeitverlauf der Beteiligung.
+- **Bedingungen:** Rollen fürs Wählen und fürs Kandidieren getrennt einstellbar, dazu eine Mindestdauer auf dem Server.
+
+**Beschlüsse** sind Ja/Nein/Enthaltung-Abstimmungen, ebenfalls geheim: wahlweise einfache oder Zwei-Drittel-Mehrheit, optional ein Quorum (Enthaltungen zählen dafür mit) und eine Einschränkung auf bestimmte Rollen (z. B. nur der RAD). Während der Abstimmung ist nur die Beteiligung sichtbar, das Ergebnis erst am Ende.
+
+## Reaktionsrollen
+
+Rollen-Panels mit bis zu 25 Rollen, als Buttons oder als Auswahlmenü. Drei Verhaltensweisen stehen zur Wahl:
+
+- **Umschalten:** Ein Klick gibt die Rolle, ein zweiter nimmt sie wieder weg.
+- **Nur eine:** Wer eine neue Rolle wählt, verliert die anderen aus diesem Panel, z. B. bei Namensfarben.
+- **Nur hinzufügen:** Rollen werden nie entfernt, z. B. für „Regeln akzeptiert“.
+
+Das Dashboard zeigt eine Live-Vorschau und warnt, wenn die Bot-Rolle zu niedrig steht. „Erneut senden“ repariert ein gelöschtes Panel.
+
+## Community-Tools
+
+- **Verifizierung:** Panel mit Button (ein Klick) oder Sicherheitscode (Code abtippen, max. 3 Versuche, 5 Minuten gültig). Dazu die Rolle „Verifiziert“, optional „Unverifiziert“ beim Beitritt, ein Mindestalter des Discord-Kontos und ein automatischer Kick nach X Minuten ohne Verifizierung. Die Statistik zeigt Verifizierte, Fehlversuche, Kicks und Wartende.
+- **Starboard:** Erreicht eine Nachricht genug Reaktionen mit dem eingestellten Emoji (Unicode oder eigenes Emoji), kopiert der Bot sie in die Hall of Fame. Die Sterne werden live mitgezählt. Optional zählen eigene Sterne nicht, und Beiträge verschwinden wieder unter der Schwelle.
+- **Zähl-Kanal:** Gemeinsam hochzählen. Dabei gilt: nicht zweimal hintereinander, Rechnungen wie `6*7` sind erlaubt (sicherer Parser, kein `eval`), bei Fehlern geht es wahlweise von vorne los, und Rekorde sowie Hunderter werden gefeiert. Wird die zuletzt gezählte Zahl gelöscht, sagt der Bot die nächste an.
+- **Statistik-Kanäle:** gesperrte Sprachkanäle als Live-Zähler. Platzhalter: `{members}` `{humans}` `{bots}` `{online}` `{voice}` `{boosts}` `{boostTier}` `{channels}` `{roles}` `{messagesToday}` `{record}`. Discord erlaubt nur zwei Umbenennungen pro 10 Minuten, deshalb aktualisiert der Bot alle 10 Minuten und nur bei Änderungen.
+- **Wochenbericht:** Zu einem festen Wochentag und einer festen Uhrzeit (Zeitzone einstellbar) postet der Bot Nachrichten, aktive Mitglieder, Voice-Minuten, Mitgliederwachstum, Moderation, Giveaways und Tickets, jeweils mit Vergleich zur Vorwoche, dazu die Top-Schreiber und die Voice-Spitzenreiter.
+
 ## Control Center
 
 Die Startseite des Dashboards zeigt live:

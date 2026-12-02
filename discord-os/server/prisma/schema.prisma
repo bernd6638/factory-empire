@@ -521,3 +521,143 @@ model GiveawayEntry {
   @@id([giveawayId, userId])
   @@index([giveawayId, createdAt])
 }
+
+// ─────────────────────────── Wahlen & Beschlüsse (RAD) ───────────────────────────
+
+enum ElectionStatus {
+  NOMINATION
+  VOTING
+  ENDED
+  CANCELLED
+}
+
+/// Geheime Wahl: Kandidatur → Abstimmung → Auszählung → Rollenvergabe
+model Election {
+  id               Int            @id @default(autoincrement())
+  guildId          String
+  title            String
+  description      String?
+  channelId        String
+  messageId        String?
+  roleId           String?
+  seats            Int            @default(3)
+  votesPerVoter    Int            @default(1)
+  status           ElectionStatus @default(NOMINATION)
+  nominationEndsAt DateTime
+  votingEndsAt     DateTime
+  voterRoleIds     String[]       @default([])
+  candidateRoleIds String[]       @default([])
+  minMemberDays    Int            @default(0)
+  replaceRole      Boolean        @default(true)
+  termDays         Int?
+  termEndsAt       DateTime?
+  termProcessed    Boolean        @default(false)
+  repeatDays       Int?
+  winners          String[]       @default([])
+  results          Json           @default("[]")
+  turnout          Int            @default(0)
+  createdBy        String
+  createdAt        DateTime       @default(now())
+  endedAt          DateTime?
+  candidates       ElectionCandidate[]
+  votes            ElectionVote[]
+
+  @@index([guildId, status])
+  @@index([status, nominationEndsAt])
+  @@index([status, votingEndsAt])
+}
+
+model ElectionCandidate {
+  electionId Int
+  userId     String
+  statement  String?
+  createdAt  DateTime @default(now())
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@id([electionId, userId])
+}
+
+/// Stimmen sind geheim: gespeichert wird nur ein HMAC der Wähler-ID (gegen Doppelabstimmung)
+model ElectionVote {
+  electionId   Int
+  voterHash    String
+  candidateIds String[]
+  createdAt    DateTime @default(now())
+  election     Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+
+  @@id([electionId, voterHash])
+}
+
+enum ResolutionStatus {
+  OPEN
+  ENDED
+  CANCELLED
+}
+
+model Resolution {
+  id           Int              @id @default(autoincrement())
+  guildId      String
+  title        String
+  description  String?
+  channelId    String
+  messageId    String?
+  voterRoleIds String[]         @default([])
+  majority     String           @default("simple") // simple | two_thirds
+  quorum       Int              @default(0)
+  endsAt       DateTime
+  status       ResolutionStatus @default(OPEN)
+  yes          Int              @default(0)
+  no           Int              @default(0)
+  abstain      Int              @default(0)
+  passed       Boolean?
+  createdBy    String
+  createdAt    DateTime         @default(now())
+  endedAt      DateTime?
+  votes        ResolutionVote[]
+
+  @@index([guildId, status])
+  @@index([status, endsAt])
+}
+
+model ResolutionVote {
+  resolutionId Int
+  voterHash    String
+  choice       String // YES | NO | ABSTAIN
+  createdAt    DateTime   @default(now())
+  resolution   Resolution @relation(fields: [resolutionId], references: [id], onDelete: Cascade)
+
+  @@id([resolutionId, voterHash])
+}
+
+// ─────────────────────────── Reaktionsrollen ───────────────────────────
+
+model RolePanel {
+  id          Int      @id @default(autoincrement())
+  guildId     String
+  channelId   String
+  messageId   String?
+  title       String
+  description String?
+  color       String   @default("#5865ff")
+  style       String   @default("buttons") // buttons | select
+  behavior    String   @default("toggle") // toggle | unique | add
+  roles       Json     @default("[]") // [{ roleId, label, emoji, description }]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([guildId])
+}
+
+// ─────────────────────────── Starboard ───────────────────────────
+
+model StarboardEntry {
+  messageId          String   @id
+  guildId            String
+  channelId          String
+  authorId           String
+  starboardMessageId String?
+  stars              Int      @default(0)
+  createdAt          DateTime @default(now())
+
+  @@index([guildId, stars])
+}

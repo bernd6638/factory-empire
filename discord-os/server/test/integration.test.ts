@@ -82,7 +82,7 @@ describe.skipIf(!run)('Integration (Datenbank & Redis)', () => {
     await expect(api.call('fail')).rejects.toThrow();
     await bot.publishEvent(guildId, 'test', { ok: true });
     await new Promise((r) => setTimeout(r, 100));
-    expect(events).toHaveLength(1);
+    expect(events.filter((e) => (e as { type?: string }).type === 'test')).toHaveLength(1);
     await redis().del(BOT_STATUS_KEY);
     await expect(api.call('echo', {})).rejects.toThrow('nicht erreichbar');
     await bot.close();
