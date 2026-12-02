@@ -93,6 +93,10 @@ describe.skipIf(!run)('API (End-to-End)', () => {
       if (method === 'resolution.publish') return prisma.resolution.update({ where: { id: params.id }, data: { messageId: '910000000000000902' } });
       if (method === 'reactionroles.publish') return { ...(await prisma.rolePanel.update({ where: { id: params.id }, data: { messageId: '910000000000000903' } })), warnings: [] };
       if (method === 'reactionroles.unpublish') return { ok: true };
+      if (method === 'poll.publish') return prisma.poll.update({ where: { id: params.id }, data: { messageId: '910000000000000904' } });
+      if (method === 'staff.publishForm') return prisma.applicationForm.update({ where: { id: params.id }, data: { messageId: '910000000000000905' } });
+      if (method === 'staff.unpublishForm' || method === 'staff.notifyTask') return { ok: true };
+      if (method === 'invites.status') return { canTrack: true, cached: 3 };
       if (method === 'message.send') return { messageId: '910000000000000123', url: 'https://discord.com/channels/x' };
       throw new Error(`unerwartet: ${method}`);
     });
@@ -112,6 +116,12 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     await prisma.election.deleteMany({ where: { guildId } });
     await prisma.resolution.deleteMany({ where: { guildId } });
     await prisma.rolePanel.deleteMany({ where: { guildId } });
+    await prisma.poll.deleteMany({ where: { guildId } });
+    await prisma.suggestion.deleteMany({ where: { guildId } });
+    await prisma.applicationForm.deleteMany({ where: { guildId } });
+    await prisma.staffTask.deleteMany({ where: { guildId } });
+    await prisma.inviteJoin.deleteMany({ where: { guildId } });
+    await prisma.reputationLog.deleteMany({ where: { guildId } });
     await prisma.shopItem.deleteMany({ where: { guildId } });
     await prisma.guild.deleteMany({ where: { id: guildId } });
     await prisma.dashboardPermission.deleteMany({ where: { guildId } });
@@ -241,6 +251,39 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     expect(panel.body.messageId).toBe('910000000000000903');
     expect((await req('POST', `/guilds/${guildId}/role-panels`, { channelId: '910000000000000050', title: 'Leer', roles: [] })).status).toBe(400);
     expect((await req('DELETE', `/guilds/${guildId}/role-panels/${panel.body.id}`)).status).toBe(200);
+  });
+
+  it('Umfragen, Vorschläge, Reputation und Einladungen', async () => {
+    const poll = await req('POST', `/guilds/${guildId}/polls`, { channelId: '910000000000000050', question: 'Pizza oder Burger?', options: [{ label: 'Pizza' }, { label: 'Burger' }], hours: 2 });
+    expect(poll.status).toBe(201);
+    await prisma.pollVote.createMany({ data: [{ pollId: poll.body.id, userId: '910000000000000301', choices: [0] }, { pollId: poll.body.id, userId: '910000000000000302', choices: [0] }] });
+    const polls = await req('GET', `/guilds/${guildId}/polls`);
+    expect(polls.body[0].tally).toMatchObject({ counts: [2, 0], voters: 2, percents: [100, 0] });
+    await prisma.suggestion.create({ data: { guildId, number: 1, userId: '910000000000000301', content: 'Mehr Emojis', channelId: '910000000000000050', up: 3 } });
+    const sugg = await req('GET', `/guilds/${guildId}/suggestions?status=PENDING`);
+    expect(sugg.body).toMatchObject({ total: 1, counts: { PENDING: 1 } });
+    await prisma.reputationLog.create({ data: { guildId, fromId: '910000000000000301', toId: '910000000000000302' } });
+    expect((await req('GET', `/guilds/${guildId}/reputation`)).body.total).toBe(1);
+    await prisma.inviteJoin.createMany({ data: [{ guildId, userId: '910000000000000401', inviterId: '910000000000000301' }, { guildId, userId: '910000000000000402', inviterId: '910000000000000301', fake: true }] });
+    const inv = await req('GET', `/guilds/${guildId}/invites`);
+    expect(inv.body.leaderboard[0]).toMatchObject({ userId: '910000000000000301', total: 2, fake: 1, net: 1 });
+  });
+
+  it('Team-Manager, Backups und Feeds', async () => {
+    const tooMany = await req('POST', `/guilds/${guildId}/staff/forms`, { name: 'X', questions: Array(6).fill({ label: 'Frage' }) });
+    expect(tooMany.status).toBe(400);
+    const form = await req('POST', `/guilds/${guildId}/staff/forms`, { name: 'Team', questions: [{ label: 'Warum?' }], panelChannelId: '910000000000000050' });
+    expect(form.status).toBe(201);
+    expect(form.body.messageId).toBe('910000000000000905');
+    const task = await req('POST', `/guilds/${guildId}/staff/tasks`, { title: 'Regeln überarbeiten', assigneeId: '910000000000000301', priority: 'high' });
+    expect(task.status).toBe(201);
+    const done = await req('PATCH', `/guilds/${guildId}/staff/tasks/${task.body.id}`, { status: 'DONE' });
+    expect(done.body.doneAt).toBeTruthy();
+    expect((await req('GET', `/guilds/${guildId}/staff/overview`)).body).toMatchObject({ openTasks: 0, pendingApplications: 0 });
+    expect((await req('GET', `/guilds/${guildId}/backups`)).body).toEqual([]);
+    expect((await req('POST', `/guilds/${guildId}/backups/1/restore`, { structure: true, modules: false, confirm: 'nein' })).status).toBe(400);
+    const badFeed = await req('POST', `/guilds/${guildId}/feeds`, { type: 'rss', source: 'ftp://example.com/feed', channelId: '910000000000000050' });
+    expect(badFeed.status).toBe(400);
   });
 
   it('Control Center liefert Systemstatus und Warnungen', async () => {

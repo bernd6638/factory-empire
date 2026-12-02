@@ -180,6 +180,43 @@ Das Dashboard zeigt eine Live-Vorschau und warnt, wenn die Bot-Rolle zu niedrig 
 - **Statistik-Kanäle:** gesperrte Sprachkanäle als Live-Zähler. Platzhalter: `{members}` `{humans}` `{bots}` `{online}` `{voice}` `{boosts}` `{boostTier}` `{channels}` `{roles}` `{messagesToday}` `{record}`. Discord erlaubt nur zwei Umbenennungen pro 10 Minuten, deshalb aktualisiert der Bot alle 10 Minuten und nur bei Änderungen.
 - **Wochenbericht:** Zu einem festen Wochentag und einer festen Uhrzeit (Zeitzone einstellbar) postet der Bot Nachrichten, aktive Mitglieder, Voice-Minuten, Mitgliederwachstum, Moderation, Giveaways und Tickets, jeweils mit Vergleich zur Vorwoche, dazu die Top-Schreiber und die Voice-Spitzenreiter.
 
+## Vorschläge
+
+Mitglieder reichen Ideen mit `/vorschlag` ein (ohne Text öffnet sich ein großes Eingabefeld). Der Bot postet sie nummeriert im Vorschlags-Kanal, mit 👍/👎-Buttons und optional einem Diskussions-Thread. Ein zweiter Klick nimmt die Stimme zurück. Das Team setzt den Status im Dashboard oder mit `/vorschlag-status`: Offen, Wird geprüft, Angenommen, Umgesetzt, Abgelehnt – jeweils mit Begründung, die im Beitrag erscheint und dem Autor per DM geschickt wird. Bei „Umgesetzt“ und „Abgelehnt“ wird die Abstimmung geschlossen und der Thread archiviert. Optional: anonyme Vorschläge, Wartezeit zwischen zwei Vorschlägen.
+
+## Umfragen
+
+Umfragen mit 2–10 Antworten (eigene Emojis möglich), erstellt im Dashboard oder mit `/umfrage frage antworten:"A | B | C"`. Abgestimmt wird per Button, das Ergebnis aktualisiert sich live als Balken. Optional: Mehrfachauswahl, Zeitlimit mit automatischer Auswertung, Beschränkung auf Rollen und öffentliche Umfragen (Button „Wer hat was gewählt?“).
+
+## Reputation
+
+`/rep @Name [Grund]` gibt +1 Reputation. Mit der automatischen Danke-Erkennung zählt auch „Danke @Name“ (oder eine Antwort mit „danke“) – der Bot reagiert dann mit 💖. Wartezeiten verhindern Missbrauch: allgemein (Standard 12 h) und pro Person (Standard 24 h). `/reputation` zeigt Stand, Platz und Rangliste. Im Dashboard gibt es Rangliste, Verlauf, Korrekturen durch das Team und Belohnungsrollen („ab 10 Reputation → Rolle Helfer“).
+
+## Einladungs-Tracker
+
+Vergleicht beim Beitritt die Nutzungszähler aller Einladungen und erkennt so, wer wen eingeladen hat (auch Einmal-Einladungen und den Vanity-Link). Gezählt werden gesamt, wieder gegangen und neue Konten (Fake-Verdacht, Standard: jünger als 7 Tage); „gültig“ ist der Rest. Optional meldet der Bot jeden Beitritt in einem Log-Kanal und vergibt Belohnungsrollen. Befehl: `/einladungen [@Name]`. Benötigt die Bot-Berechtigung „Server verwalten“.
+
+## Team-Manager
+
+- **Bewerbungen:** Formulare mit bis zu 5 Fragen (Discord-Limit). Der Bot postet ein Panel mit „Jetzt bewerben“-Button, das Formular öffnet sich direkt in Discord. Bewerbungen landen im Eingangs-Kanal mit Annehmen/Ablehnen-Buttons und im Dashboard. Bei Annahme werden Rollen vergeben, die Entscheidung geht per DM an den Bewerber. Wartezeit für erneute Bewerbungen, Formulare können geöffnet und geschlossen werden.
+- **Schichten:** `/schicht start`, `/schicht ende`, `/schicht status`. Optional gibt es während der Schicht eine Dienst-Rolle und ein Schicht-Log. Vergessene Schichten werden nach einem Zeitlimit automatisch beendet. Das Dashboard zeigt, wer gerade im Dienst ist, und die Dienstzeiten der letzten 7 und 30 Tage.
+- **Aufgaben:** Kanban-Board (Zu erledigen, In Arbeit, Erledigt) mit Priorität, Fälligkeit und Zuständigen. Zuständige bekommen eine DM bei Zuweisung und bei Fälligkeit. In Discord: `/aufgaben` und `/aufgaben erledigt:<Nummer>`.
+
+## Server-Backup
+
+Sichert Rollen (Name, Farbe, Rechte, Reihenfolge), Kanäle und Kategorien (Thema, Slowmode, Berechtigungen), Servereinstellungen und alle Dashboard-Einstellungen. Backups laufen automatisch (Standard: wöchentlich, die letzten 5 bleiben), manuell auf Knopfdruck und als JSON-Download. Die **Wiederherstellung ist sicher**: Es werden nur fehlende Rollen und Kanäle angelegt (nach Name und Typ), nichts wird gelöscht oder überschrieben. Eine Vorschau zeigt vorher genau, was angelegt würde. Wiederherstellen darf nur der Server-Besitzer, mit Bestätigung durch Eintippen.
+
+## Social Feed
+
+Postet neue Beiträge automatisch in einen Kanal:
+
+- **YouTube:** Kanal-Adresse mit @Name oder Kanal-ID, neue Videos.
+- **Reddit:** neue Beiträge eines Subreddits.
+- **GitHub:** neue Releases eines Repositorys.
+- **RSS/Atom:** jede Website mit Feed.
+
+Beim Hinzufügen prüft das Dashboard, ob der Feed lesbar ist. Bereits vorhandene Beiträge werden nicht nachgepostet. Nachricht mit Platzhaltern (`{title}` `{url}` `{author}` `{feed}` `{date}`), optional mit Rollen-Ping. Abfrage alle 10 Minuten (einstellbar), höchstens 3 neue Beiträge pro Abfrage. Nach 20 Fehlern in Folge pausiert ein Feed automatisch.
+
 ## Control Center
 
 Die Startseite des Dashboards zeigt live:

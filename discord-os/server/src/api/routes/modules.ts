@@ -47,6 +47,20 @@ async function dataStats(guildId: string, key: ModuleKey): Promise<Record<string
       return { Panels: await prisma.rolePanel.count({ where: { guildId } }) };
     case 'starboard':
       return { 'Starboard-Beiträge': await prisma.starboardEntry.count({ where: { guildId, starboardMessageId: { not: null } } }) };
+    case 'suggestions':
+      return { Vorschläge: await prisma.suggestion.count({ where: { guildId } }) };
+    case 'polls':
+      return { Umfragen: await prisma.poll.count({ where: { guildId } }) };
+    case 'reputation':
+      return { Vergaben: await prisma.reputationLog.count({ where: { guildId } }) };
+    case 'invites':
+      return { Beitritte: await prisma.inviteJoin.count({ where: { guildId } }) };
+    case 'staff':
+      return { Bewerbungen: await prisma.application.count({ where: { guildId } }), Schichten: await prisma.staffShift.count({ where: { guildId } }), Aufgaben: await prisma.staffTask.count({ where: { guildId } }) };
+    case 'backup':
+      return { Backups: await prisma.serverBackup.count({ where: { guildId } }) };
+    case 'feeds':
+      return { Feeds: await prisma.feed.count({ where: { guildId } }) };
     case 'voice':
       return { 'Aktive temporäre Kanäle': await prisma.tempVoiceChannel.count({ where: { guildId } }) };
     default:
@@ -199,6 +213,27 @@ modulesRouter.post('/:key/data/reset', guildAccess('OWNER'), async (req, res) =>
       break;
     case 'starboard':
       await prisma.starboardEntry.deleteMany({ where: { guildId } });
+      break;
+    case 'suggestions':
+      await prisma.suggestion.deleteMany({ where: { guildId, status: { in: ['DENIED', 'IMPLEMENTED'] } } });
+      break;
+    case 'polls':
+      await prisma.poll.deleteMany({ where: { guildId, status: 'ENDED' } });
+      break;
+    case 'reputation':
+      await prisma.reputationLog.deleteMany({ where: { guildId } });
+      await prisma.memberProfile.updateMany({ where: { guildId }, data: { rep: 0 } });
+      break;
+    case 'invites':
+      await prisma.inviteJoin.deleteMany({ where: { guildId } });
+      break;
+    case 'staff':
+      await prisma.application.deleteMany({ where: { guildId, status: { not: 'PENDING' } } });
+      await prisma.staffShift.deleteMany({ where: { guildId, endedAt: { not: null } } });
+      await prisma.staffTask.deleteMany({ where: { guildId, status: 'DONE' } });
+      break;
+    case 'backup':
+      await prisma.serverBackup.deleteMany({ where: { guildId } });
       break;
     case 'counting':
     case 'verification':

@@ -105,6 +105,21 @@ Alle Pfade unter `/api/guilds/:guildId`. Lesen ab Moderator, Ändern ab Admin.
 | GET | `/community/starboard` | Hall of Fame und Top-Autoren |
 | GET/POST | `/community/counting` · `/counting/set` · `/counting/reset-stats` | Zählstand / setzen / Statistik löschen |
 | GET/POST | `/community/serverstats/preview` · `/refresh` · `/channels` · `/report` | Platzhalterwerte / sofort aktualisieren / Zähler-Kanal anlegen / Wochenbericht jetzt senden |
+| GET | `/suggestions?status=&sort=&page=` | Vorschläge mit Zählern je Status |
+| POST/DELETE | `/suggestions/:id/decide` · `/suggestions/:id` | Status setzen (`status, response`) / löschen |
+| GET/POST | `/polls` | Umfragen mit Ergebnis / erstellen (`channelId, question, options, maxChoices, anonymous, roleIds, hours`) |
+| POST/DELETE | `/polls/:id/end` · `/polls/:id` | beenden / löschen |
+| GET/POST | `/reputation` · `/reputation/adjust` | Rangliste, Verlauf / Korrektur (`userId, amount, reason`) |
+| GET | `/invites` | Rangliste, letzte Beitritte, Status |
+| GET | `/staff/overview` | Im Dienst, Dienstzeiten, offene Bewerbungen/Aufgaben |
+| GET/POST/PUT/DELETE | `/staff/forms[/:id]` | Bewerbungsformulare (Panel wird automatisch gesendet) |
+| GET/POST | `/staff/applications?status=` · `/staff/applications/:id/decide` | Bewerbungen / annehmen oder ablehnen (`accept, reason`) |
+| GET/POST/PATCH/DELETE | `/staff/tasks[/:id]` | Aufgaben |
+| POST | `/staff/shifts/:userId/end` | Schicht beenden |
+| GET/POST/DELETE | `/backups[/:id]` | Backups auflisten / erstellen / löschen |
+| GET | `/backups/:id/preview` · `/backups/:id/download` | Wiederherstellungs-Vorschau / JSON |
+| POST | `/backups/:id/restore` | nur Besitzer, `{ structure, modules, confirm: "WIEDERHERSTELLEN" }` |
+| GET/POST/PATCH/DELETE | `/feeds[/:id]` · POST `/feeds/:id/test` | Social-Feeds verwalten / neuesten Beitrag posten |
 
 ## WebSocket `/ws`
 

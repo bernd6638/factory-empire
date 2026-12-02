@@ -28,6 +28,13 @@ import { verificationModule } from './modules/verification';
 import { starboardModule } from './modules/starboard';
 import { countingModule, clearCountingCache } from './modules/counting';
 import { serverstatsModule } from './modules/serverstats';
+import { suggestionsModule } from './modules/suggestions';
+import { pollsModule } from './modules/polls';
+import { reputationModule } from './modules/reputation';
+import { invitesModule } from './modules/invites';
+import { staffModule } from './modules/staff';
+import { backupModule } from './modules/backup';
+import { feedsModule } from './modules/feeds';
 
 const log = childLogger('bot');
 
@@ -46,6 +53,7 @@ export async function startBot(): Promise<() => Promise<void>> {
     GatewayIntentBits.MessageContent, // privilegiert – für Auto-Moderation, Logging, Automatisierungen
     GatewayIntentBits.GuildMessageReactions,
     GatewayIntentBits.GuildVoiceStates,
+    GatewayIntentBits.GuildInvites, // Einladungs-Tracker (nicht privilegiert)
   ];
   if (e.ENABLE_PRESENCE_INTENT) intents.push(GatewayIntentBits.GuildPresences);
 
@@ -86,7 +94,7 @@ export async function startBot(): Promise<() => Promise<void>> {
   };
 
   const manager = new ModuleManager(ctx);
-  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule, electionsModule, reactionrolesModule, verificationModule, starboardModule, countingModule, serverstatsModule);
+  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule, electionsModule, reactionrolesModule, verificationModule, starboardModule, countingModule, serverstatsModule, suggestionsModule, pollsModule, reputationModule, invitesModule, staffModule, backupModule, feedsModule);
   manager.register({
     id: 'core',
     rpc: {

@@ -447,6 +447,84 @@ export const serverstatsSchema = z.object({
     .prefault({}),
 });
 
+// ─────────────── Vorschläge ───────────────
+export const suggestionsSchema = z.object({
+  channelId: optId,
+  /** Rollen, die Vorschläge annehmen/ablehnen dürfen (zusätzlich zu „Server verwalten“) */
+  reviewRoleIds: ids,
+  /** Zu jedem Vorschlag einen Diskussions-Thread eröffnen */
+  threads: z.boolean().default(true),
+  /** Autor bei einer Entscheidung per DM informieren */
+  dmOnDecision: z.boolean().default(true),
+  /** Namen der Autoren verbergen */
+  anonymous: z.boolean().default(false),
+  /** Wartezeit zwischen zwei Vorschlägen pro Person */
+  cooldownMinutes: z.number().int().min(0).max(1440).default(5),
+});
+
+// ─────────────── Umfragen ───────────────
+export const pollsSchema = z.object({
+  color: color.default('#38bdf8'),
+  /** Wer darf /umfrage benutzen (leer = nur Team mit „Nachrichten verwalten“) */
+  creatorRoleIds: ids,
+  pingRoleId: optId,
+});
+
+// ─────────────── Reputation ───────────────
+export const reputationSchema = z.object({
+  /** Wie oft man Reputation vergeben darf */
+  cooldownHours: z.number().int().min(0).max(168).default(12),
+  /** Wie oft man derselben Person Reputation geben darf */
+  sameTargetHours: z.number().int().min(0).max(720).default(24),
+  /** „Danke @Name“ in Nachrichten automatisch als +1 werten */
+  thanksDetection: z.boolean().default(true),
+  thanksWords: z.array(z.string().min(2).max(40)).max(30).default(() => ['danke', 'dankeschön', 'thx', 'thanks', 'merci', 'dank dir']),
+  ignoredChannelIds: ids,
+  rewards: z.array(z.object({ rep: z.number().int().min(1).max(100000), roleId: snowflake })).max(25).default(() => []),
+  announce: z.boolean().default(true),
+});
+
+// ─────────────── Einladungen ───────────────
+export const invitesSchema = z.object({
+  logChannelId: optId,
+  joinMessage: text(500, '📥 {user} ist beigetreten – eingeladen von **{inviter}** ({invites} Einladungen).'),
+  unknownMessage: text(500, '📥 {user} ist beigetreten (Einladung unbekannt).'),
+  /** Konten jünger als X Tage zählen als „fake“ */
+  fakeAccountDays: z.number().int().min(0).max(365).default(7),
+  rewards: z.array(z.object({ invites: z.number().int().min(1).max(100000), roleId: snowflake })).max(25).default(() => []),
+});
+
+// ─────────────── Team-Manager ───────────────
+export const staffSchema = z.object({
+  staffRoleIds: ids,
+  /** Rolle während einer Schicht */
+  onDutyRoleId: optId,
+  /** Schichten nach X Stunden automatisch beenden */
+  autoEndHours: z.number().int().min(1).max(48).default(12),
+  shiftLogChannelId: optId,
+  /** Rollen, die Bewerbungen bearbeiten dürfen */
+  reviewRoleIds: ids,
+  dmApplicants: z.boolean().default(true),
+  /** Aufgaben: Zuständige per DM informieren */
+  dmTasks: z.boolean().default(true),
+});
+
+// ─────────────── Server-Backup ───────────────
+export const backupSchema = z.object({
+  /** Automatisches Backup alle X Tage (0 = aus) */
+  autoDays: z.number().int().min(0).max(90).default(7),
+  /** So viele automatische Backups behalten */
+  keep: z.number().int().min(1).max(30).default(5),
+});
+
+// ─────────────── Social Feed ───────────────
+export const feedsSchema = z.object({
+  /** Abfrageintervall in Minuten */
+  intervalMinutes: z.number().int().min(5).max(240).default(10),
+  /** Höchstens so viele neue Beiträge pro Abfrage und Feed */
+  maxPerCheck: z.number().int().min(1).max(10).default(3),
+});
+
 // ─────────────── Registry ───────────────
 
 export const MODULES = {
@@ -577,6 +655,62 @@ export const MODULES = {
     category: 'Werkzeuge',
     defaultEnabled: false,
     schema: serverstatsSchema,
+  },
+  suggestions: {
+    name: 'Vorschläge',
+    description: 'Mitglieder reichen Ideen ein, die Community stimmt ab und das Team entscheidet – mit Status und Begründung.',
+    icon: 'Lightbulb',
+    category: 'Community',
+    defaultEnabled: true,
+    schema: suggestionsSchema,
+  },
+  polls: {
+    name: 'Umfragen',
+    description: 'Umfragen mit Buttons, Live-Ergebnis, Mehrfachauswahl, Rollenbeschränkung und Zeitlimit.',
+    icon: 'BarChart2',
+    category: 'Community',
+    defaultEnabled: true,
+    schema: pollsSchema,
+  },
+  reputation: {
+    name: 'Reputation',
+    description: 'Mitglieder bedanken sich mit /rep oder „Danke @Name“ – mit Rangliste und Belohnungsrollen.',
+    icon: 'HeartHandshake',
+    category: 'Community',
+    defaultEnabled: false,
+    schema: reputationSchema,
+  },
+  invites: {
+    name: 'Einladungs-Tracker',
+    description: 'Erkennt, wer wen eingeladen hat, mit Rangliste, Fake-Erkennung und Belohnungen.',
+    icon: 'UserPlus',
+    category: 'Community',
+    defaultEnabled: false,
+    schema: invitesSchema,
+  },
+  staff: {
+    name: 'Team-Manager',
+    description: 'Bewerbungen mit Formularen, Schichten mit Zeiterfassung und Aufgaben für das Team.',
+    icon: 'Briefcase',
+    category: 'Werkzeuge',
+    defaultEnabled: false,
+    schema: staffSchema,
+  },
+  backup: {
+    name: 'Server-Backup',
+    description: 'Sichert Rollen, Kanäle, Berechtigungen und Einstellungen – automatisch und mit sicherer Wiederherstellung.',
+    icon: 'DatabaseBackup',
+    category: 'Sicherheit',
+    defaultEnabled: true,
+    schema: backupSchema,
+  },
+  feeds: {
+    name: 'Social Feed',
+    description: 'Neue YouTube-Videos, Reddit-Beiträge, GitHub-Releases und RSS-Artikel automatisch posten.',
+    icon: 'Rss',
+    category: 'Werkzeuge',
+    defaultEnabled: false,
+    schema: feedsSchema,
   },
   voice: {
     name: 'Voice-Manager',

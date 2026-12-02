@@ -33,6 +33,7 @@ import { controlRouter } from './routes/control';
 import { voiceaiRouter } from './routes/voiceai';
 import { electionsRouter, resolutionsRouter } from './routes/elections';
 import { communityRouter, rolePanelsRouter } from './routes/community';
+import { backupsRouter, feedsRouter, invitesRouter, pollsRouter, reputationRouter, staffRouter, suggestionsRouter } from './routes/engage';
 
 const log = childLogger('api');
 
@@ -109,6 +110,13 @@ export function createApp() {
   guild.use('/resolutions', resolutionsRouter);
   guild.use('/role-panels', rolePanelsRouter);
   guild.use('/community', communityRouter);
+  guild.use('/suggestions', suggestionsRouter);
+  guild.use('/polls', pollsRouter);
+  guild.use('/reputation', reputationRouter);
+  guild.use('/invites', invitesRouter);
+  guild.use('/staff', staffRouter);
+  guild.use('/backups', backupsRouter);
+  guild.use('/feeds', feedsRouter);
   guild.use('/giveaways', giveawaysRouter);
   guild.use('/control', controlRouter);
   guild.use('/voiceai', voiceaiRouter);

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AudioLines, BarChart3, Hash, MousePointerClick, ShieldCheck, Star, Vote, AlertTriangle, ArrowRight, Coins, Database, Gavel, Gift, HandHeart, Mic, Puzzle, RotateCcw, ScrollText, ShieldAlert, Terminal, Ticket, TrendingUp, Workflow, type LucideIcon } from 'lucide-react';
+import { AudioLines, BarChart2, Briefcase, DatabaseBackup, HeartHandshake, Lightbulb, Rss, UserPlus, BarChart3, Hash, MousePointerClick, ShieldCheck, Star, Vote, AlertTriangle, ArrowRight, Coins, Database, Gavel, Gift, HandHeart, Mic, Puzzle, RotateCcw, ScrollText, ShieldAlert, Terminal, Ticket, TrendingUp, Workflow, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { relative } from '../lib/format';
@@ -21,8 +21,8 @@ interface ModuleInfo {
   data: Record<string, number>;
 }
 
-const ICONS: Record<string, LucideIcon> = { Vote, MousePointerClick, ShieldCheck, Star, Hash, BarChart3, AudioLines, Gift, Gavel, ShieldAlert, ScrollText, TrendingUp, HandHeart, Ticket, Coins, Workflow, Mic };
-const ROUTES: Record<ModuleKey, string> = { moderation: 'moderation', automod: 'moderation', logging: 'logs', leveling: 'leveling', welcome: 'automations', tickets: 'tickets', economy: 'economy', automation: 'automations', voice: 'voice', giveaways: 'giveaways', voiceai: 'voiceai', elections: 'elections', reactionroles: 'roles', verification: 'community?tab=verification', starboard: 'community?tab=starboard', counting: 'community?tab=counting', serverstats: 'community?tab=stats' };
+const ICONS: Record<string, LucideIcon> = { BarChart2, Briefcase, DatabaseBackup, HeartHandshake, Lightbulb, Rss, UserPlus, Vote, MousePointerClick, ShieldCheck, Star, Hash, BarChart3, AudioLines, Gift, Gavel, ShieldAlert, ScrollText, TrendingUp, HandHeart, Ticket, Coins, Workflow, Mic };
+const ROUTES: Record<ModuleKey, string> = { moderation: 'moderation', automod: 'moderation', logging: 'logs', leveling: 'leveling', welcome: 'automations', tickets: 'tickets', economy: 'economy', automation: 'automations', voice: 'voice', giveaways: 'giveaways', voiceai: 'voiceai', elections: 'elections', reactionroles: 'roles', verification: 'community?tab=verification', starboard: 'community?tab=starboard', counting: 'community?tab=counting', serverstats: 'community?tab=stats', suggestions: 'suggestions', polls: 'polls', reputation: 'growth', invites: 'growth?tab=invites', staff: 'staff', backup: 'backups', feeds: 'feeds' };
 
 export default function PluginsPage() {
   const guildId = useGuildId();

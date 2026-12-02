@@ -25,6 +25,12 @@ const MessagesPage = lazy(() => import('./pages/Messages'));
 const ElectionsPage = lazy(() => import('./pages/Elections'));
 const RolePanelsPage = lazy(() => import('./pages/RolePanels'));
 const CommunityPage = lazy(() => import('./pages/Community'));
+const SuggestionsPage = lazy(() => import('./pages/Suggestions'));
+const PollsPage = lazy(() => import('./pages/Polls'));
+const GrowthPage = lazy(() => import('./pages/Growth'));
+const StaffPage = lazy(() => import('./pages/Staff'));
+const BackupsPage = lazy(() => import('./pages/Backups'));
+const FeedsPage = lazy(() => import('./pages/Feeds'));
 
 function NotFound() {
   return (
@@ -62,6 +68,12 @@ export function App() {
           <Route path="elections" element={<Suspense fallback={<LoadingBlock />}><ElectionsPage /></Suspense>} />
           <Route path="roles" element={<Suspense fallback={<LoadingBlock />}><RolePanelsPage /></Suspense>} />
           <Route path="community" element={<Suspense fallback={<LoadingBlock />}><CommunityPage /></Suspense>} />
+          <Route path="suggestions" element={<Suspense fallback={<LoadingBlock />}><SuggestionsPage /></Suspense>} />
+          <Route path="polls" element={<Suspense fallback={<LoadingBlock />}><PollsPage /></Suspense>} />
+          <Route path="growth" element={<Suspense fallback={<LoadingBlock />}><GrowthPage /></Suspense>} />
+          <Route path="staff" element={<Suspense fallback={<LoadingBlock />}><StaffPage /></Suspense>} />
+          <Route path="backups" element={<Suspense fallback={<LoadingBlock />}><BackupsPage /></Suspense>} />
+          <Route path="feeds" element={<Suspense fallback={<LoadingBlock />}><FeedsPage /></Suspense>} />
           <Route path="giveaways" element={<Suspense fallback={<LoadingBlock />}><GiveawaysPage /></Suspense>} />
           <Route path="server" element={<Suspense fallback={<LoadingBlock />}><ServerPage /></Suspense>} />
           <Route path="members" element={<Suspense fallback={<LoadingBlock />}><MembersPage /></Suspense>} />

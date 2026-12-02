@@ -111,6 +111,7 @@ model MemberProfile {
   level         Int       @default(0)
   messages      Int       @default(0)
   voiceMinutes  Int       @default(0)
+  rep           Int       @default(0)
   joinedAt      DateTime?
   leftAt        DateTime?
   lastMessageAt DateTime?
@@ -660,4 +661,222 @@ model StarboardEntry {
   createdAt          DateTime @default(now())
 
   @@index([guildId, stars])
+}
+
+// ─────────────────────────── Vorschläge ───────────────────────────
+
+enum SuggestionStatus {
+  PENDING
+  CONSIDERED
+  APPROVED
+  IMPLEMENTED
+  DENIED
+}
+
+model Suggestion {
+  id         Int              @id @default(autoincrement())
+  guildId    String
+  number     Int
+  userId     String
+  content    String
+  status     SuggestionStatus @default(PENDING)
+  channelId  String
+  messageId  String?
+  threadId   String?
+  up         Int              @default(0)
+  down       Int              @default(0)
+  response   String?
+  reviewerId String?
+  createdAt  DateTime         @default(now())
+  decidedAt  DateTime?
+  votes      SuggestionVote[]
+
+  @@unique([guildId, number])
+  @@index([guildId, status])
+}
+
+model SuggestionVote {
+  suggestionId Int
+  userId       String
+  value        Int // 1 oder -1
+  suggestion   Suggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+
+  @@id([suggestionId, userId])
+}
+
+// ─────────────────────────── Umfragen ───────────────────────────
+
+model Poll {
+  id         Int        @id @default(autoincrement())
+  guildId    String
+  channelId  String
+  messageId  String?
+  question   String
+  options    Json // [{ label, emoji }]
+  maxChoices Int        @default(1)
+  anonymous  Boolean    @default(true)
+  roleIds    String[]   @default([])
+  endsAt     DateTime?
+  status     String     @default("OPEN") // OPEN | ENDED
+  createdBy  String
+  createdAt  DateTime   @default(now())
+  endedAt    DateTime?
+  votes      PollVote[]
+
+  @@index([guildId, status])
+  @@index([status, endsAt])
+}
+
+model PollVote {
+  pollId    Int
+  userId    String
+  choices   Int[]
+  createdAt DateTime @default(now())
+  poll      Poll     @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId])
+}
+
+// ─────────────────────────── Reputation ───────────────────────────
+
+model ReputationLog {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  fromId    String
+  toId      String
+  amount    Int      @default(1)
+  reason    String?
+  source    String   @default("command") // command | thanks | admin
+  createdAt DateTime @default(now())
+
+  @@index([guildId, toId])
+  @@index([guildId, fromId, createdAt])
+  @@index([guildId, createdAt])
+}
+
+// ─────────────────────────── Einladungen ───────────────────────────
+
+model InviteJoin {
+  id        Int       @id @default(autoincrement())
+  guildId   String
+  userId    String
+  inviterId String?
+  code      String?
+  fake      Boolean   @default(false)
+  joinedAt  DateTime  @default(now())
+  leftAt    DateTime?
+
+  @@index([guildId, inviterId])
+  @@index([guildId, userId])
+  @@index([guildId, joinedAt])
+}
+
+// ─────────────────────────── Team-Manager ───────────────────────────
+
+model ApplicationForm {
+  id             Int           @id @default(autoincrement())
+  guildId        String
+  name           String
+  description    String?
+  questions      Json // [{ label, placeholder, long, required }]
+  panelChannelId String?
+  messageId      String?
+  reviewChannelId String?
+  acceptRoleIds  String[]      @default([])
+  open           Boolean       @default(true)
+  cooldownDays   Int           @default(7)
+  createdAt      DateTime      @default(now())
+  applications   Application[]
+
+  @@index([guildId])
+}
+
+model Application {
+  id              Int             @id @default(autoincrement())
+  guildId         String
+  formId          Int
+  userId          String
+  answers         Json // [{ question, answer }]
+  status          String          @default("PENDING") // PENDING | ACCEPTED | DENIED
+  reviewerId      String?
+  reason          String?
+  reviewMessageId String?
+  createdAt       DateTime        @default(now())
+  decidedAt       DateTime?
+  form            ApplicationForm @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, status])
+  @@index([formId, userId])
+}
+
+model StaffShift {
+  id        Int       @id @default(autoincrement())
+  guildId   String
+  userId    String
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  minutes   Int       @default(0)
+  note      String?
+
+  @@index([guildId, userId, startedAt])
+  @@index([guildId, endedAt])
+}
+
+model StaffTask {
+  id          Int       @id @default(autoincrement())
+  guildId     String
+  title       String
+  description String?
+  assigneeId  String?
+  createdBy   String
+  status      String    @default("TODO") // TODO | DOING | DONE
+  priority    String    @default("normal") // low | normal | high
+  dueAt       DateTime?
+  reminded    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  doneAt      DateTime?
+
+  @@index([guildId, status])
+  @@index([status, dueAt])
+}
+
+// ─────────────────────────── Backup ───────────────────────────
+
+model ServerBackup {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  name      String
+  auto      Boolean  @default(false)
+  createdBy String?
+  stats     Json     @default("{}") // { roles, channels, modules }
+  data      Json
+  sizeBytes Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([guildId, createdAt])
+}
+
+// ─────────────────────────── Social Feed ───────────────────────────
+
+model Feed {
+  id            Int       @id @default(autoincrement())
+  guildId       String
+  type          String // rss | youtube | reddit | github
+  source        String // Eingabe des Nutzers (URL, Kanal, Subreddit, Repo)
+  feedUrl       String // aufgelöste Feed-Adresse
+  title         String?
+  channelId     String
+  template      String    @default("{title}\n{url}")
+  pingRoleId    String?
+  enabled       Boolean   @default(true)
+  seenIds       String[]  @default([])
+  lastCheckedAt DateTime?
+  lastPostAt    DateTime?
+  posts         Int       @default(0)
+  errorCount    Int       @default(0)
+  lastError     String?
+  createdAt     DateTime  @default(now())
+
+  @@index([guildId])
+  @@index([enabled, lastCheckedAt])
 }
