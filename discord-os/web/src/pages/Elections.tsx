@@ -15,6 +15,7 @@ import { ChannelSelect, MultiRoleSelect, RoleSelect } from '../components/ui/pic
 import { MemberSearch } from '../components/ui/member';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
 import { CHART, ChartTooltip, axisProps } from '../components/ui/chart';
+import { PingPicker, configPing, useDefaultPing } from '../components/ui/ping';
 
 type EStatus = 'NOMINATION' | 'VOTING' | 'ENDED' | 'CANCELLED';
 interface Profile { userId: string; username: string; avatarUrl: string }
@@ -184,6 +185,7 @@ function ElectionEditor({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [d, setD] = useState<Draft>(blankDraft);
   const [initial, setInitial] = useState<{ userId: string; username: string }[]>([]);
+  const [ping, setPing] = useDefaultPing('elections');
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
   const save = useMutation({
     mutationFn: () =>
@@ -194,6 +196,7 @@ function ElectionEditor({ onClose }: { onClose: () => void }) {
         termDays: d.termDays || null,
         repeatDays: d.repeatDays || null,
         candidates: initial.map((c) => c.userId),
+        ping,
       }),
     onSuccess: () => {
       toast.success('Wahl veröffentlicht');
@@ -226,6 +229,7 @@ function ElectionEditor({ onClose }: { onClose: () => void }) {
           <Field label="Titel" className="sm:col-span-2"><Input value={d.title} maxLength={120} placeholder="z. B. RAD-Wahl Winter" onChange={(e) => set('title', e.target.value)} /></Field>
           <Field label="Beschreibung" className="sm:col-span-2"><Textarea value={d.description} maxLength={2000} rows={3} onChange={(e) => set('description', e.target.value)} /></Field>
           <Field label="Kanal" hint="z. B. #rad-abstimmung"><ChannelSelect value={d.channelId} onChange={(v) => set('channelId', v)} /></Field>
+          <Field label="Wer soll gepingt werden?" hint="Beim Start und wenn die Abstimmung beginnt" className="sm:col-span-2"><PingPicker compact value={ping} onChange={setPing} /></Field>
           <Field label="Rolle für die Gewählten" hint="Wird automatisch vergeben"><RoleSelect value={d.roleId} onChange={(v) => set('roleId', v)} assignable placeholder="Keine Rolle" /></Field>
           <Field label="Plätze"><NumberInput value={d.seats} min={1} max={25} onChange={(v) => set('seats', v)} /></Field>
           <Field label="Stimmen pro Person" hint="Höchstens so viele wie Plätze"><NumberInput value={Math.min(d.votesPerVoter, d.seats)} min={1} max={d.seats} onChange={(v) => set('votesPerVoter', v)} /></Field>
@@ -416,8 +420,9 @@ function ResolutionEditor({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [d, setD] = useState({ title: '', description: '', channelId: null as string | null, voterRoleIds: [] as string[], majority: 'simple' as 'simple' | 'two_thirds', quorum: 0, hours: 24 });
+  const [ping, setPing] = useDefaultPing('elections');
   const save = useMutation({
-    mutationFn: () => api.post(`/guilds/${guildId}/resolutions`, d),
+    mutationFn: () => api.post(`/guilds/${guildId}/resolutions`, { ...d, ping }),
     onSuccess: () => {
       toast.success('Beschluss zur Abstimmung gestellt');
       void qc.invalidateQueries({ queryKey: ['resolutions'] });
@@ -431,6 +436,7 @@ function ResolutionEditor({ onClose }: { onClose: () => void }) {
         <Field label="Worüber wird abgestimmt?" className="sm:col-span-2"><Input value={d.title} maxLength={200} placeholder="z. B. Neuer Kanal für Gaming-Clips" onChange={(e) => setD({ ...d, title: e.target.value })} /></Field>
         <Field label="Details" className="sm:col-span-2"><Textarea value={d.description} maxLength={2000} rows={3} onChange={(e) => setD({ ...d, description: e.target.value })} /></Field>
         <Field label="Kanal"><ChannelSelect value={d.channelId} onChange={(v) => setD({ ...d, channelId: v })} /></Field>
+        <Field label="Wer soll gepingt werden?" className="sm:col-span-2"><PingPicker compact value={ping} onChange={setPing} /></Field>
         <Field label="Stimmberechtigt" hint="z. B. nur die RAD-Rolle"><MultiRoleSelect value={d.voterRoleIds} onChange={(v) => setD({ ...d, voterRoleIds: v })} placeholder="Alle Mitglieder" /></Field>
         <Field label="Mehrheit">
           <Select value={d.majority} onChange={(e) => setD({ ...d, majority: e.target.value as 'simple' })}>
@@ -527,7 +533,7 @@ function SettingsTab() {
       <Card>
         <CardHeader title="Allgemein" icon={Settings2} />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
-          <Field label="Rolle bei neuen Wahlen pingen"><RoleSelect value={c.pingRoleId} onChange={(v) => m.update((d) => void (d.pingRoleId = v))} placeholder="Niemanden pingen" /></Field>
+          <Field label="Standard: bei neuen Wahlen und Beschlüssen pingen" className="sm:col-span-2"><PingPicker value={configPing(c)} onChange={(v) => m.update((d) => void ((d.ping = v), (d.pingRoleId = null)))} /></Field>
           <Field label="Ergebnis-Archiv" hint="Zusätzlicher Kanal für alle Wahlergebnisse"><ChannelSelect value={c.archiveChannelId} onChange={(v) => m.update((d) => void (d.archiveChannelId = v))} placeholder="Kein Archiv" /></Field>
           <Field label="Farbe"><Input type="color" className="h-10 p-1" value={c.color} onChange={(e) => m.update((d) => void (d.color = e.target.value))} /></Field>
           <div className="space-y-3 pt-1">

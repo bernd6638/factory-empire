@@ -10,6 +10,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, LoadingBlock
 import { Modal, useConfirm, useToast } from '../components/ui/overlay';
 import { ChannelSelect, MultiChannelSelect, MultiRoleSelect, RoleSelect, TagInput } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
+import { NO_PING, PingPicker } from '../components/ui/ping';
 
 interface Rule {
   id: number;
@@ -67,6 +68,7 @@ const PRESET_QUARTERLY_POLL: Partial<Rule> = {
       ],
       durationHours: 168,
       allowMultiselect: false,
+      ping: { roleIds: [], userIds: [], everyone: 'none' },
       delaySeconds: 0,
     },
   ],
@@ -83,9 +85,9 @@ const CRON_PRESETS = [
 function defaultAction(type: AutomationAction['type']): AutomationAction {
   switch (type) {
     case 'SEND_MESSAGE':
-      return { type, channelId: null, content: 'Hallo {user}!', embed: false, color: '#6366f1', delaySeconds: 0 };
+      return { type, channelId: null, content: 'Hallo {user}!', embed: false, color: '#6366f1', ping: { ...NO_PING }, delaySeconds: 0 };
     case 'SEND_POLL':
-      return { type, channelId: null, content: '', question: 'Deine Frage?', answers: [{ text: 'Ja', emoji: '✅' }, { text: 'Nein', emoji: '❌' }], durationHours: 168, allowMultiselect: false, delaySeconds: 0 };
+      return { type, channelId: null, content: '', question: 'Deine Frage?', answers: [{ text: 'Ja', emoji: '✅' }, { text: 'Nein', emoji: '❌' }], durationHours: 168, allowMultiselect: false, ping: { ...NO_PING }, delaySeconds: 0 };
     case 'REPLY':
     case 'SEND_DM':
       return { type, content: 'Hallo {user}!', delaySeconds: 0 };
@@ -138,6 +140,7 @@ function ActionFields({ action, onChange, trigger }: { action: AutomationAction;
             <Switch label="Als Embed" checked={action.embed} onChange={(v) => onChange({ ...action, embed: v })} />
             {action.embed && <input type="color" value={action.color} onChange={(e) => onChange({ ...action, color: e.target.value })} className="h-9 w-12 rounded-lg border border-line bg-panel-2" />}
           </div>
+          <Field label="Wer soll gepingt werden?"><PingPicker compact value={action.ping} onChange={(ping) => onChange({ ...action, ping })} /></Field>
         </>
       )}
       {action.type === 'SEND_POLL' && (
@@ -145,9 +148,10 @@ function ActionFields({ action, onChange, trigger }: { action: AutomationAction;
           <Field label="Kanal" hint={trigger === 'SCHEDULE' ? 'Für Zeitpläne erforderlich' : 'Leer = Kanal des Ereignisses'}>
             <ChannelSelect value={action.channelId} onChange={(v) => onChange({ ...action, channelId: v })} />
           </Field>
-          <Field label="Text über der Umfrage (optional)" hint="z. B. eine Rollen-Erwähnung wie <@&ROLLEN-ID> oder @everyone">
+          <Field label="Text über der Umfrage (optional)">
             <Input value={action.content} maxLength={2000} onChange={(e) => onChange({ ...action, content: e.target.value })} />
           </Field>
+          <Field label="Wer soll gepingt werden?"><PingPicker compact value={action.ping} onChange={(ping) => onChange({ ...action, ping })} /></Field>
           <Field label="Frage"><Input value={action.question} maxLength={300} onChange={(e) => onChange({ ...action, question: e.target.value })} /></Field>
           <div>
             <div className="label">Antworten (2–10)</div>

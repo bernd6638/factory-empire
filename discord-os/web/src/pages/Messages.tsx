@@ -8,6 +8,7 @@ import { useLiveContext } from '../lib/live';
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, Field, Input, LoadingBlock, PageHeader, Select, Switch, Textarea } from '../components/ui/core';
 import { useConfirm, useToast } from '../components/ui/overlay';
 import { ChannelSelect } from '../components/ui/pickers';
+import { NO_PING, PingPicker, type Ping } from '../components/ui/ping';
 
 interface EmbedDraft {
   title: string;
@@ -25,6 +26,7 @@ interface Payload {
   content: string;
   embed: EmbedDraft | null;
   mentions: 'none' | 'users' | 'all';
+  ping?: Ping;
 }
 
 interface SentMessage {
@@ -39,7 +41,7 @@ interface SentMessage {
 }
 
 const emptyEmbed = (): EmbedDraft => ({ title: '', description: '', color: '#6366f1', url: '', imageUrl: '', thumbnailUrl: '', footer: '', timestamp: false, fields: [] });
-const emptyPayload = (): Payload => ({ content: '', embed: null, mentions: 'users' });
+const emptyPayload = (): Payload => ({ content: '', embed: null, mentions: 'users', ping: { ...NO_PING } });
 
 /** Einfache Darstellung von Discord-Markdown für die Vorschau. */
 function md(text: string, channelName: (id: string) => string): ReactNode {
@@ -156,7 +158,10 @@ function Composer({ editing, onDone }: { editing: SentMessage | null; onDone: ()
           <Field label="Text" hint="Markdown: **fett**, *kursiv*, __unterstrichen__, ~~durchgestrichen~~, `code`, [Link](https://…) · Kanal: <#ID> · Rolle: <@&ID>">
             <Textarea value={p.content} maxLength={2000} className="min-h-[120px]" onChange={(ev) => setP({ ...p, content: ev.target.value })} placeholder="Deine Nachricht …" />
           </Field>
-          <Field label="Erwähnungen">
+          <Field label="Wer soll gepingt werden?" hint={editing ? 'Beim Bearbeiten pingt Discord nicht erneut' : 'Die Pings stehen über der Nachricht'}>
+            <PingPicker value={p.ping} onChange={(ping) => setP({ ...p, ping })} />
+          </Field>
+          <Field label="Erwähnungen im Text" hint="Gilt für @Erwähnungen, die du selbst in den Text schreibst">
             <Select value={p.mentions} onChange={(ev) => setP({ ...p, mentions: ev.target.value as Payload['mentions'] })}>
               <option value="users">Nur Nutzer anpingen</option>
               <option value="all">Nutzer, Rollen und @everyone anpingen</option>

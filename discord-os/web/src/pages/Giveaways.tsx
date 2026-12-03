@@ -37,9 +37,10 @@ import { useLiveContext } from '../lib/live';
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingBlock, NumberInput, PageHeader, Pagination, StatCard, Switch, Tabs, Textarea } from '../components/ui/core';
 import { Modal, useConfirm, useToast } from '../components/ui/overlay';
 import { ActionMenu } from '../components/ui/menu';
-import { ChannelSelect, MultiRoleSelect, RoleSelect } from '../components/ui/pickers';
+import { ChannelSelect, MultiRoleSelect } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
 import { CHART, ChartTooltip, GradientDefs, axisProps } from '../components/ui/chart';
+import { PingPicker, configPing, useDefaultPing } from '../components/ui/ping';
 
 type Status = 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'ENDED' | 'CANCELLED';
 
@@ -236,6 +237,7 @@ function Editor({ editing, onClose }: { editing: Giveaway | null; onClose: () =>
         }
       : newDraft(),
   );
+  const [ping, setPing] = useDefaultPing('giveaways');
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const start = d.startMode === 'later' ? new Date(d.startsAt) : new Date();
 
@@ -256,7 +258,7 @@ function Editor({ editing, onClose }: { editing: Giveaway | null; onClose: () =>
         reminderMinutes: d.reminderMinutes,
       };
       if (editing) return api.patch(`/guilds/${guildId}/giveaways/${editing.id}`, common);
-      return api.post(`/guilds/${guildId}/giveaways`, { ...common, channelId: d.channelId, startsAt: d.startMode === 'later' ? new Date(d.startsAt).toISOString() : undefined, endsAt: new Date(d.endsAt).toISOString() });
+      return api.post(`/guilds/${guildId}/giveaways`, { ...common, ping, channelId: d.channelId, startsAt: d.startMode === 'later' ? new Date(d.startsAt).toISOString() : undefined, endsAt: new Date(d.endsAt).toISOString() });
     },
     onSuccess: () => {
       toast.success(editing ? 'Gewinnspiel aktualisiert' : d.startMode === 'later' ? 'Gewinnspiel geplant' : 'Gewinnspiel veröffentlicht 🎉');
@@ -274,6 +276,7 @@ function Editor({ editing, onClose }: { editing: Giveaway | null; onClose: () =>
           <section className="space-y-4">
             <div className="label">Gewinn</div>
             {!editing && <Field label="Kanal"><ChannelSelect value={d.channelId} onChange={(v) => set({ channelId: v })} /></Field>}
+            {!editing && <Field label="Wer soll gepingt werden?"><PingPicker compact value={ping} onChange={setPing} /></Field>}
             <Field label="Preis"><Input value={d.prize} maxLength={200} placeholder="z. B. Discord Nitro (1 Monat)" onChange={(e) => set({ prize: e.target.value })} /></Field>
             <Field label="Beschreibung"><Textarea value={d.description} maxLength={2000} className="min-h-[80px]" onChange={(e) => set({ description: e.target.value })} /></Field>
             <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
@@ -604,7 +607,7 @@ function SettingsTab() {
           <div className="grid gap-4 p-5 sm:grid-cols-[1fr_120px]">
             <Field label="Button-Text"><Input value={c.buttonLabel} maxLength={40} onChange={(e) => m.update((d) => void (d.buttonLabel = e.target.value))} /></Field>
             <Field label="Button-Emoji"><Input value={c.buttonEmoji} maxLength={32} onChange={(e) => m.update((d) => void (d.buttonEmoji = e.target.value))} /></Field>
-            <Field label="Rolle beim Start pingen" className="sm:col-span-2"><RoleSelect value={c.pingRoleId} onChange={(v) => m.update((d) => void (d.pingRoleId = v))} placeholder="Niemanden pingen" /></Field>
+            <Field label="Standard: beim Start pingen" className="sm:col-span-2"><PingPicker value={configPing(c)} onChange={(v) => m.update((d) => void ((d.ping = v), (d.pingRoleId = null)))} /></Field>
             <div className="sm:col-span-2"><Switch label="Gewinner per DM benachrichtigen" checked={c.dmWinners} onChange={(v) => m.update((d) => void (d.dmWinners = v))} /></div>
           </div>
         </Card>

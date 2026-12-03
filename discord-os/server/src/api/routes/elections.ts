@@ -70,6 +70,7 @@ electionsRouter.post('/', guildAccess('ADMIN'), async (req, res) => {
       termDays: input.termDays,
       repeatDays: input.repeatDays,
       createdBy: req.session.user!.id,
+      ...(input.ping ? { ping: input.ping } : {}),
       candidates: input.candidates.length ? { create: input.candidates.map((userId, i) => ({ userId, createdAt: new Date(now + i) })) } : undefined,
     },
   });
@@ -181,6 +182,7 @@ resolutionsRouter.post('/', guildAccess('ADMIN'), async (req, res) => {
       quorum: input.quorum,
       endsAt: new Date(Date.now() + input.hours * 3_600_000),
       createdBy: req.session.user!.id,
+      ...(input.ping ? { ping: input.ping } : {}),
     },
   });
   try {

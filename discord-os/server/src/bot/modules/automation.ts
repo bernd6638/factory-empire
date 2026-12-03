@@ -1,6 +1,7 @@
 import { Prisma, type Automation } from '@prisma/client';
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type Guild, type GuildMember, type Message } from 'discord.js';
 import { z } from 'zod';
+import { pingAllowed, pingText, withPing } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { renderTemplate } from '../../shared/template';
 import { RpcError } from '../../shared/bus';
@@ -95,9 +96,9 @@ async function runAction(action: AutomationAction, rc: RunContext, ruleName: str
       const ch = await getSendableChannel(guild, action.channelId ?? rc.channelId);
       if (!ch) throw new Error('Zielkanal nicht verfügbar oder keine Schreibrechte');
       const text = renderTemplate(action.content, v);
-      const mentions = { users: rc.member ? [rc.member.id] : [], roles: [] as string[] };
-      if (action.embed) await ch.send({ embeds: [embed(hexToInt(action.color)).setDescription(text)], allowedMentions: mentions });
-      else await ch.send({ content: text, allowedMentions: mentions });
+      const mentions = pingAllowed(action.ping, { users: rc.member ? [rc.member.id] : [] });
+      if (action.embed) await ch.send({ content: pingText(action.ping) || undefined, embeds: [embed(hexToInt(action.color)).setDescription(text)], allowedMentions: mentions });
+      else await ch.send({ content: withPing(action.ping, text), allowedMentions: mentions });
       break;
     }
     case 'SEND_POLL': {
@@ -105,7 +106,7 @@ async function runAction(action: AutomationAction, rc: RunContext, ruleName: str
       if (!ch) throw new Error('Zielkanal nicht verfügbar oder keine Schreibrechte');
       if (!ch.permissionsFor(guild.members.me!)?.has(PermissionFlagsBits.SendPolls)) throw new Error('Dem Bot fehlt die Berechtigung „Umfragen erstellen“');
       await ch.send({
-        content: action.content ? renderTemplate(action.content, v) : undefined,
+        content: withPing(action.ping, action.content ? renderTemplate(action.content, v) : ''),
         poll: {
           question: { text: renderTemplate(action.question, v).slice(0, 300) },
           answers: action.answers.map((a) => ({ text: renderTemplate(a.text, v).slice(0, 55), ...(a.emoji ? { emoji: a.emoji } : {}) })),

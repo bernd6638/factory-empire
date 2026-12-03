@@ -9,11 +9,12 @@ import { useCan, useGuildId, useLookup, useModuleConfig } from '../hooks/guild';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingBlock, NumberInput, PageHeader, Textarea } from '../components/ui/core';
 import { Modal, useConfirm, useToast } from '../components/ui/overlay';
 import { ActionMenu } from '../components/ui/menu';
-import { ChannelSelect, RoleSelect } from '../components/ui/pickers';
+import { ChannelSelect } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
+import { NO_PING, PingPicker, configPing, type Ping } from '../components/ui/ping';
 
 type FeedType = 'youtube' | 'reddit' | 'github' | 'rss';
-interface Feed { id: number; type: FeedType; source: string; feedUrl: string; title: string | null; channelId: string; template: string; pingRoleId: string | null; enabled: boolean; lastCheckedAt: string | null; lastPostAt: string | null; posts: number; errorCount: number; lastError: string | null; seen: number }
+interface Feed { id: number; type: FeedType; source: string; feedUrl: string; title: string | null; channelId: string; template: string; pingRoleId: string | null; ping: Partial<Ping>; enabled: boolean; lastCheckedAt: string | null; lastPostAt: string | null; posts: number; errorCount: number; lastError: string | null; seen: number }
 
 function RedditIcon({ className }: { className?: string }) {
   return <span className={cn('inline-flex items-center justify-center font-bold', className)}>r/</span>;
@@ -30,9 +31,9 @@ function Editor({ editing, onClose }: { editing: Feed | null; onClose: () => voi
   const guildId = useGuildId();
   const qc = useQueryClient();
   const toast = useToast();
-  const [d, setD] = useState({ type: editing?.type ?? ('youtube' as FeedType), source: editing?.source ?? '', channelId: editing?.channelId ?? (null as string | null), template: editing?.template ?? TYPES.youtube.template, pingRoleId: editing?.pingRoleId ?? (null as string | null) });
+  const [d, setD] = useState({ type: editing?.type ?? ('youtube' as FeedType), source: editing?.source ?? '', channelId: editing?.channelId ?? (null as string | null), template: editing?.template ?? TYPES.youtube.template, ping: editing ? (editing.ping && 'everyone' in editing.ping ? (editing.ping as Ping) : configPing({ pingRoleId: editing.pingRoleId })) : { ...NO_PING } });
   const save = useMutation({
-    mutationFn: () => (editing ? api.patch(`/guilds/${guildId}/feeds/${editing.id}`, { channelId: d.channelId, template: d.template, pingRoleId: d.pingRoleId }) : api.post<Feed & { latest: { title: string }[] }>(`/guilds/${guildId}/feeds`, d)),
+    mutationFn: () => (editing ? api.patch(`/guilds/${guildId}/feeds/${editing.id}`, { channelId: d.channelId, template: d.template, ping: d.ping, pingRoleId: null }) : api.post<Feed & { latest: { title: string }[] }>(`/guilds/${guildId}/feeds`, d)),
     onSuccess: (r) => {
       const latest = (r as { latest?: { title: string }[] }).latest;
       toast.success(editing ? 'Feed gespeichert' : `Feed hinzugefügt${latest?.[0] ? ` – neuester Eintrag: „${latest[0].title}“` : ''}. Ab jetzt wird jeder neue Beitrag gepostet.`);
@@ -61,8 +62,9 @@ function Editor({ editing, onClose }: { editing: Feed | null; onClose: () => voi
         <Field label="Quelle" hint={t.hint}><Input value={d.source} disabled={!!editing} placeholder={t.placeholder} onChange={(e) => setD({ ...d, source: e.target.value })} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Kanal"><ChannelSelect value={d.channelId} onChange={(v) => setD({ ...d, channelId: v })} /></Field>
-          <Field label="Rolle pingen"><RoleSelect value={d.pingRoleId} onChange={(v) => setD({ ...d, pingRoleId: v })} placeholder="Niemanden" /></Field>
+
         </div>
+        <Field label="Wer soll gepingt werden?"><PingPicker compact value={d.ping} onChange={(ping) => setD({ ...d, ping })} /></Field>
         <Field label="Nachricht" hint="{title} {url} {author} {feed} {date}"><Textarea rows={3} maxLength={1000} value={d.template} onChange={(e) => setD({ ...d, template: e.target.value })} /></Field>
       </div>
     </Modal>

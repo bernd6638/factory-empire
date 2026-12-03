@@ -13,6 +13,7 @@ import {
 } from 'discord.js';
 import type { Election, ElectionCandidate, Prisma, Resolution } from '@prisma/client';
 import { z } from 'zod';
+import { defaultPing, hasPing, itemPing, pingAllowed, withPing } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { env } from '../../shared/env';
 import { RpcError } from '../../shared/bus';
@@ -132,11 +133,8 @@ export async function publishElection(ctx: BotContext, id: number) {
   if (e.messageId) return e;
   const { config } = await ctx.config.get(e.guildId, 'elections');
   const ch = await channel(ctx, e.guildId, e.channelId);
-  const msg = await ch.send({
-    content: config.pingRoleId ? `<@&${config.pingRoleId}> Eine neue Wahl hat begonnen!` : undefined,
-    ...buildElectionMessage(e, 0, config),
-    allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] },
-  });
+  const ping = itemPing(e.ping, defaultPing(config));
+  const msg = await ch.send({ content: withPing(ping, hasPing(ping) ? 'Eine neue Wahl hat begonnen!' : ''), ...buildElectionMessage(e, 0, config), allowedMentions: pingAllowed(ping) });
   const updated = await prisma.election.update({ where: { id }, data: { messageId: msg.id } });
   emitElection(ctx, updated);
   return updated;
@@ -163,9 +161,9 @@ export async function startVoting(ctx: BotContext, id: number) {
   const ch = await channel(ctx, e.guildId, e.channelId).catch(() => null);
   await ch
     ?.send({
-      content: `${config.pingRoleId ? `<@&${config.pingRoleId}> ` : ''}🗳️ Die Abstimmung für **${e.title}** hat begonnen! ${e.candidates.length} Kandidaten · endet ${ts(votingEndsAt)}`,
+      content: withPing(itemPing(e.ping, defaultPing(config)), `🗳️ Die Abstimmung für **${e.title}** hat begonnen! ${e.candidates.length} Kandidaten · endet ${ts(votingEndsAt)}`),
       reply: e.messageId ? { messageReference: e.messageId, failIfNotExists: false } : undefined,
-      allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] },
+      allowedMentions: pingAllowed(itemPing(e.ping, defaultPing(config))),
     })
     .catch(() => undefined);
   emitElection(ctx, updated);
@@ -322,11 +320,8 @@ export async function publishResolution(ctx: BotContext, id: number) {
   if (r.messageId) return r;
   const { config } = await ctx.config.get(r.guildId, 'elections');
   const ch = await channel(ctx, r.guildId, r.channelId);
-  const msg = await ch.send({
-    content: config.pingRoleId ? `<@&${config.pingRoleId}> Neuer Beschluss zur Abstimmung!` : undefined,
-    ...buildResolutionMessage(r, 0, config),
-    allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] },
-  });
+  const ping = itemPing(r.ping, defaultPing(config));
+  const msg = await ch.send({ content: withPing(ping, hasPing(ping) ? 'Neuer Beschluss zur Abstimmung!' : ''), ...buildResolutionMessage(r, 0, config), allowedMentions: pingAllowed(ping) });
   const updated = await prisma.resolution.update({ where: { id }, data: { messageId: msg.id } });
   ctx.live(r.guildId, 'resolution.updated', { id, status: updated.status });
   return updated;
@@ -518,6 +513,7 @@ async function tick(ctx: BotContext) {
         termDays: e.termDays,
         repeatDays: e.repeatDays,
         createdBy: e.createdBy,
+        ping: (e.ping ?? {}) as Prisma.InputJsonValue,
       },
       Math.max(0, nominationHours),
       Math.max(1, votingHours),

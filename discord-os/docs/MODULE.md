@@ -238,6 +238,27 @@ Monats- und Jahresrückblick wie Spotify Wrapped. Das Dashboard („Server-Rück
   - Voraussetzung ist eine **https-Adresse** (z. B. die Tailscale-Adresse `https://…ts.net`). Auf dem iPhone funktioniert Push nur in der installierten App (iOS 16.4 oder neuer).
   - Die nötigen Schlüssel (VAPID) erzeugt Discord OS beim ersten Start selbst und speichert sie in der Datenbank. Wer eigene verwenden will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY` in der `.env`.
 
+## Pings (wer wird erwähnt?)
+
+Überall, wo der Bot aus dem Dashboard heraus etwas postet, gibt es dieselbe Auswahl **„Wer soll gepingt werden?“**:
+
+- **@everyone / @here / keins**
+- **beliebig viele Rollen**
+- **einzelne Mitglieder** (Suche nach Name)
+
+Gepingt wird genau die Auswahl, andere Erwähnungen im Text lösen keinen Ping aus. Die Auswahl gibt es an diesen Stellen:
+
+- **Nachrichten/Ankündigungen:** pro Nachricht. Zusätzlich lässt sich einstellen, ob selbst geschriebene @Erwähnungen im Text pingen.
+- **Tickets:**
+  - bei jedem neuen Ticket (zusätzlich zu den Support-Rollen) und pro Kategorie
+  - beim Antworten aus dem Dashboard über das @-Symbol neben dem Senden-Knopf
+- **Giveaways, Umfragen, Wahlen & Beschlüsse:** beim Erstellen, vorbelegt mit dem Standard aus den Einstellungen des Moduls
+- **Social Feed:** pro Feed
+- **Server-Rückblick:** beim Posten und als Standard für den automatischen Rückblick
+- **Automatisierungen:** bei den Aktionen „Nachricht senden“ und „Umfrage senden“
+
+Für @everyone, @here und Rollen, die nicht erwähnbar sind, braucht der Bot die Berechtigung „@everyone, @here und alle Rollen erwähnen“. Das Dashboard weist darauf hin, wenn sie fehlt. Bisherige Einstellungen mit einer einzelnen Ping-Rolle werden automatisch übernommen.
+
 ## Control Center
 
 Die Startseite des Dashboards zeigt live:

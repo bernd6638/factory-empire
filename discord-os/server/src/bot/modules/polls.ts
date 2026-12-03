@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import type { Poll } from '@prisma/client';
 import { z } from 'zod';
+import { defaultPing, itemPing, pingAllowed, pingText } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { RpcError } from '../../shared/bus';
 import { snowflake, type ModuleConfig } from '../../shared/modules';
@@ -68,7 +69,8 @@ export async function publishPoll(ctx: BotContext, id: number) {
   const { config } = await ctx.config.get(p.guildId, 'polls');
   const ch = await getSendableChannel(getGuild(ctx, p.guildId), p.channelId);
   if (!ch) throw new RpcError('MISSING_PERMISSIONS', 'Der Bot kann in diesem Kanal nicht schreiben.');
-  const msg = await ch.send({ content: config.pingRoleId ? `<@&${config.pingRoleId}>` : undefined, ...buildMessage(p, [], config), allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] } });
+  const ping = itemPing(p.ping, defaultPing(config));
+  const msg = await ch.send({ content: pingText(ping) || undefined, ...buildMessage(p, [], config), allowedMentions: pingAllowed(ping) });
   const updated = await prisma.poll.update({ where: { id }, data: { messageId: msg.id } });
   ctx.live(p.guildId, 'poll.updated', { id, status: 'OPEN' });
   return { ...updated, url: msg.url };
@@ -124,6 +126,7 @@ export const pollsModule: BotModule = {
             anonymous: !(i.options.getBoolean('öffentlich') ?? false),
             endsAt: hours ? new Date(Date.now() + hours * 3_600_000) : null,
             createdBy: i.user.id,
+            ping: defaultPing(config),
           },
         });
         try {

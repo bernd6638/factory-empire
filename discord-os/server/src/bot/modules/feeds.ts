@@ -1,5 +1,6 @@
 import type { Feed } from '@prisma/client';
 import { z } from 'zod';
+import { itemPing, legacyRole, pingAllowed, withPing } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { RpcError } from '../../shared/bus';
 import { snowflake } from '../../shared/modules';
@@ -19,8 +20,8 @@ async function post(ctx: BotContext, f: Feed, items: FeedItem[]) {
   if (!ch) throw new Error('Der Bot kann im Ziel-Kanal nicht schreiben.');
   let posted = 0;
   for (const item of items) {
-    const content = `${f.pingRoleId ? `<@&${f.pingRoleId}> ` : ''}${renderFeedTemplate(f.template, item, f.title)}`;
-    await ch.send({ content, allowedMentions: { roles: f.pingRoleId ? [f.pingRoleId] : [] } });
+    const ping = itemPing(f.ping, legacyRole(f.pingRoleId));
+    await ch.send({ content: withPing(ping, renderFeedTemplate(f.template, item, f.title)), allowedMentions: pingAllowed(ping) });
     posted++;
   }
   return posted;

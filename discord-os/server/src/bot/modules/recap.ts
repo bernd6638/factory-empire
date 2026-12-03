@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defaultPing, pingAllowed, pingSchema, pingText, type Ping } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { RpcError } from '../../shared/bus';
 import { snowflake } from '../../shared/modules';
@@ -57,7 +58,7 @@ export function buildRecapEmbeds(r: Recap, guildName: string) {
   return people.data.fields?.length ? [main, people] : [main];
 }
 
-export async function postRecap(ctx: BotContext, guildId: string, period: RecapPeriod, channelId?: string | null) {
+export async function postRecap(ctx: BotContext, guildId: string, period: RecapPeriod, channelId?: string | null, customPing?: Ping | null) {
   const guild = getGuild(ctx, guildId);
   const { config } = await ctx.config.get(guildId, 'recap');
   const target = channelId ?? config.channelId;
@@ -65,7 +66,8 @@ export async function postRecap(ctx: BotContext, guildId: string, period: RecapP
   if (!ch) throw new RpcError('MISSING_PERMISSIONS', target ? 'Der Bot kann im gewählten Kanal nicht schreiben.' : 'Bitte zuerst einen Kanal für den Rückblick wählen.');
   const recap = await computeRecap(guildId, period);
   if (recap.empty) throw new RpcError('VALIDATION', `Für ${recap.label} gibt es noch keine Daten.`);
-  await ch.send({ content: config.pingRoleId ? `<@&${config.pingRoleId}>` : undefined, embeds: buildRecapEmbeds(recap, guild.name), allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] } });
+  const ping = customPing ?? defaultPing(config);
+  await ch.send({ content: pingText(ping) || undefined, embeds: buildRecapEmbeds(recap, guild.name), allowedMentions: pingAllowed(ping) });
   ctx.live(guildId, 'recap.posted', { label: recap.label });
   return { ok: true, label: recap.label };
 }
@@ -100,8 +102,8 @@ export const recapModule: BotModule = {
   jobs: [{ name: 'recap-auto', intervalMs: 15 * 60_000, initialDelayMs: 60_000, run: autoPost }],
   rpc: {
     async 'recap.post'(p, ctx) {
-      const input = parse(z.object({ guildId: snowflake, period: periodSchema, channelId: snowflake.nullable().optional() }), p);
-      return postRecap(ctx, input.guildId, input.period, input.channelId);
+      const input = parse(z.object({ guildId: snowflake, period: periodSchema, channelId: snowflake.nullable().optional(), ping: pingSchema.nullable().optional() }), p);
+      return postRecap(ctx, input.guildId, input.period, input.channelId, input.ping ?? null);
     },
   },
 };

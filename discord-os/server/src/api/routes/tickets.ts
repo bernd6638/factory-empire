@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { pingSchema } from '../../shared/ping';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/prisma';
 import { snowflake } from '../../shared/modules';
@@ -120,9 +121,9 @@ ticketsRouter.post('/:ticketId/priority', guildAccess('MODERATOR'), async (req, 
 });
 
 ticketsRouter.post('/:ticketId/reply', guildAccess('MODERATOR'), async (req, res) => {
-  const body = validate(z.object({ content: z.string().min(1).max(1800) }), req.body);
+  const body = validate(z.object({ content: z.string().min(1).max(1800), ping: pingSchema }), req.body);
   const u = req.session.user!;
-  res.json(await apiBus().call('tickets.reply', { guildId: req.guildId!, ticketId: intParam(req.params.ticketId), content: body.content, actorName: u.globalName ?? u.username }));
+  res.json(await apiBus().call('tickets.reply', { guildId: req.guildId!, ticketId: intParam(req.params.ticketId), content: body.content, ping: body.ping, actorName: u.globalName ?? u.username }));
 });
 
 ticketsRouter.delete('/:ticketId', guildAccess('ADMIN'), async (req, res) => {

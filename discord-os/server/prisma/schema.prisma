@@ -471,6 +471,8 @@ enum GiveawayStatus {
 }
 
 model Giveaway {
+  /// Wer beim Veröffentlichen gepingt wird: { roleIds, userIds, everyone }
+  ping Json @default("{}")
   id              Int            @id @default(autoincrement())
   guildId         String
   channelId       String
@@ -534,6 +536,8 @@ enum ElectionStatus {
 
 /// Geheime Wahl: Kandidatur → Abstimmung → Auszählung → Rollenvergabe
 model Election {
+  /// Wer beim Veröffentlichen gepingt wird: { roleIds, userIds, everyone }
+  ping Json @default("{}")
   id               Int            @id @default(autoincrement())
   guildId          String
   title            String
@@ -596,6 +600,8 @@ enum ResolutionStatus {
 }
 
 model Resolution {
+  /// Wer beim Veröffentlichen gepingt wird: { roleIds, userIds, everyone }
+  ping Json @default("{}")
   id           Int              @id @default(autoincrement())
   guildId      String
   title        String
@@ -707,6 +713,8 @@ model SuggestionVote {
 // ─────────────────────────── Umfragen ───────────────────────────
 
 model Poll {
+  /// Wer beim Veröffentlichen gepingt wird: { roleIds, userIds, everyone }
+  ping Json @default("{}")
   id         Int        @id @default(autoincrement())
   guildId    String
   channelId  String
@@ -859,6 +867,8 @@ model ServerBackup {
 // ─────────────────────────── Social Feed ───────────────────────────
 
 model Feed {
+  /// Wer beim Veröffentlichen gepingt wird: { roleIds, userIds, everyone }
+  ping Json @default("{}")
   id            Int       @id @default(autoincrement())
   guildId       String
   type          String // rss | youtube | reddit | github

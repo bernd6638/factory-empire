@@ -10,8 +10,9 @@ import { useCan, useGuildId, useLookup, useModuleConfig } from '../hooks/guild';
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LoadingBlock, NumberInput, PageHeader, Switch, Tabs } from '../components/ui/core';
 import { Modal, useConfirm, useToast } from '../components/ui/overlay';
 import { ActionMenu } from '../components/ui/menu';
-import { ChannelSelect, MultiRoleSelect, RoleSelect } from '../components/ui/pickers';
+import { ChannelSelect, MultiRoleSelect } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
+import { PingPicker, configPing, useDefaultPing } from '../components/ui/ping';
 
 interface Poll {
   id: number;
@@ -43,9 +44,10 @@ function Editor({ onClose }: { onClose: () => void }) {
   const guildId = useGuildId();
   const qc = useQueryClient();
   const toast = useToast();
+  const [ping, setPing] = useDefaultPing('polls');
   const [d, setD] = useState({ channelId: null as string | null, question: '', options: [{ label: '', emoji: '' }, { label: '', emoji: '' }], maxChoices: 1, anonymous: true, roleIds: [] as string[], hours: 24 });
   const save = useMutation({
-    mutationFn: () => api.post(`/guilds/${guildId}/polls`, { ...d, options: d.options.filter((o) => o.label.trim()) }),
+    mutationFn: () => api.post(`/guilds/${guildId}/polls`, { ...d, ping, options: d.options.filter((o) => o.label.trim()) }),
     onSuccess: () => (toast.success('Umfrage gestartet'), void qc.invalidateQueries({ queryKey: ['polls'] }), onClose()),
     onError: toast.error,
   });
@@ -72,6 +74,7 @@ function Editor({ onClose }: { onClose: () => void }) {
           <Field label="Dauer" hint="0 = läuft, bis du sie beendest"><NumberInput value={d.hours} min={0} max={1440} suffix="Std." onChange={(v) => setD({ ...d, hours: v })} /></Field>
           <Field label="Antworten pro Person"><NumberInput value={Math.min(d.maxChoices, Math.max(filled, 1))} min={1} max={Math.max(filled, 1)} onChange={(v) => setD({ ...d, maxChoices: v })} /></Field>
           <Field label="Nur für Rollen" hint="Leer = alle"><MultiRoleSelect value={d.roleIds} onChange={(v) => setD({ ...d, roleIds: v })} placeholder="Alle Mitglieder" /></Field>
+          <Field label="Wer soll gepingt werden?" className="sm:col-span-2"><PingPicker compact value={ping} onChange={setPing} /></Field>
           <div className="sm:col-span-2"><Switch label="Anonym" description="Aus = Button „Wer hat was gewählt?“ wird angezeigt" checked={d.anonymous} onChange={(v) => setD({ ...d, anonymous: v })} /></div>
         </div>
       </div>
@@ -90,7 +93,7 @@ function SettingsTab() {
         <CardHeader title="Einstellungen" description="Umfragen können hier oder in Discord mit /umfrage erstellt werden" icon={Settings2} />
         <div className="grid gap-4 p-5 sm:grid-cols-3">
           <Field label="Wer darf /umfrage nutzen?" hint="Zusätzlich alle mit „Nachrichten verwalten“"><MultiRoleSelect value={c.creatorRoleIds} onChange={(v) => m.update((d) => void (d.creatorRoleIds = v))} placeholder="Nur Team" /></Field>
-          <Field label="Rolle bei neuen Umfragen pingen"><RoleSelect value={c.pingRoleId} onChange={(v) => m.update((d) => void (d.pingRoleId = v))} placeholder="Niemanden" /></Field>
+          <Field label="Standard: bei neuen Umfragen pingen" className="sm:col-span-2"><PingPicker value={configPing(c)} onChange={(v) => m.update((d) => void ((d.ping = v), (d.pingRoleId = null)))} /></Field>
           <Field label="Farbe"><Input type="color" className="h-10 p-1" value={c.color} onChange={(e) => m.update((d) => void (d.color = e.target.value))} /></Field>
         </div>
       </Card>

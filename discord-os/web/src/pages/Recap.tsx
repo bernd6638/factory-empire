@@ -8,9 +8,10 @@ import { cn, num } from '../lib/format';
 import { useCan, useGuild, useGuildId, useModuleConfig } from '../hooks/guild';
 import { Avatar, Button, Card, CardHeader, EmptyState, ErrorState, Field, LoadingBlock, PageHeader, Select, Switch } from '../components/ui/core';
 import { Modal, useToast } from '../components/ui/overlay';
-import { ChannelSelect, RoleSelect } from '../components/ui/pickers';
+import { ChannelSelect } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
 import { CHART, ChartTooltip, GradientDefs, axisProps } from '../components/ui/chart';
+import { PingPicker, configPing, useDefaultPing } from '../components/ui/ping';
 
 interface Person { userId: string; username: string; avatarUrl: string; value: number }
 interface Recap {
@@ -106,10 +107,14 @@ function PostModal({ q, label, onClose }: { q: Record<string, string | number>; 
   const toast = useToast();
   const m = useModuleConfig('recap');
   const [channelId, setChannelId] = useState<string | null>(null);
-  const post = useMutation({ mutationFn: () => api.post(`/guilds/${guildId}/recap/post`, { ...q, channelId: channelId ?? m.config?.channelId ?? null }), onSuccess: () => (toast.success('Rückblick in Discord gepostet 🎉'), onClose()), onError: toast.error });
+  const [ping, setPing] = useDefaultPing('recap');
+  const post = useMutation({ mutationFn: () => api.post(`/guilds/${guildId}/recap/post`, { ...q, ping, channelId: channelId ?? m.config?.channelId ?? null }), onSuccess: () => (toast.success('Rückblick in Discord gepostet 🎉'), onClose()), onError: toast.error });
   return (
     <Modal open onClose={onClose} size="sm" title={`Rückblick ${label} posten`} footer={<Button variant="primary" icon={Send} loading={post.isPending} disabled={!channelId && !m.config?.channelId} onClick={() => post.mutate()}>Posten</Button>}>
-      <Field label="Kanal" hint="Leer = Standardkanal aus den Einstellungen"><ChannelSelect value={channelId ?? m.config?.channelId ?? null} onChange={setChannelId} /></Field>
+      <div className="space-y-4">
+        <Field label="Kanal" hint="Leer = Standardkanal aus den Einstellungen"><ChannelSelect value={channelId ?? m.config?.channelId ?? null} onChange={setChannelId} /></Field>
+        <Field label="Wer soll gepingt werden?"><PingPicker compact value={ping} onChange={setPing} /></Field>
+      </div>
     </Modal>
   );
 }
@@ -128,7 +133,7 @@ function SettingsCard() {
           <Field label="Uhrzeit">
             <Select value={c.hour} onChange={(e) => m.update((d) => void (d.hour = Number(e.target.value)))}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00 Uhr</option>)}</Select>
           </Field>
-          <Field label="Rolle pingen"><RoleSelect value={c.pingRoleId} onChange={(v) => m.update((d) => void (d.pingRoleId = v))} placeholder="Niemanden" /></Field>
+          <Field label="Beim automatischen Rückblick pingen" className="sm:col-span-2"><PingPicker value={configPing(c)} onChange={(v) => m.update((d) => void ((d.ping = v), (d.pingRoleId = null)))} /></Field>
           <div className="space-y-3 pt-1">
             <Switch label="Monatsrückblick" checked={c.monthly} onChange={(v) => m.update((d) => void (d.monthly = v))} />
             <Switch label="Jahresrückblick (1. Januar)" checked={c.yearly} onChange={(v) => m.update((d) => void (d.yearly = v))} />

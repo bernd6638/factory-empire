@@ -29,6 +29,14 @@ async function levelConfig(guildId: string) {
 }
 
 /** Mitgliederliste: Live-Daten vom Bot, ergänzt um Statistik aus der Datenbank. */
+/** Namen und Avatare zu Mitglieds-IDs (z. B. für ausgewählte Pings). */
+membersRouter.get('/lookup', guildAccess('VIEWER'), async (req, res) => {
+  const ids = validate(z.string().max(2000).default(''), req.query.ids).split(',').map((s) => s.trim()).filter((s) => /^\d{15,22}$/.test(s)).slice(0, 50);
+  const rows = ids.length ? await prisma.memberProfile.findMany({ where: { guildId: req.guildId!, userId: { in: ids } }, select: { userId: true, username: true, avatar: true } }) : [];
+  const map = new Map(rows.map((r) => [r.userId, r]));
+  res.json(ids.map((id) => ({ id, username: map.get(id)?.username ?? null, avatarUrl: userAvatarUrl(id, map.get(id)?.avatar ?? null) })));
+});
+
 membersRouter.get('/', guildAccess('VIEWER'), async (req, res) => {
   const q = validate(
     z.object({

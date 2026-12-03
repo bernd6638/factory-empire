@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { snowflake } from './modules';
+import { pingSchema } from './ping';
+
+const pingSchemaOpt = pingSchema.optional();
 
 /**
  * Reine Logik für Vorschläge, Umfragen, Reputation, Einladungen, Team-Manager, Backups und Feeds
@@ -43,6 +46,8 @@ export const pollInputSchema = z
     roleIds: z.array(snowflake).max(20).default(() => []),
     /** 0 = ohne Ende */
     hours: z.number().min(0).max(24 * 60).default(24),
+    /** Wer beim Veröffentlichen gepingt wird (weggelassen = Standard aus den Einstellungen) */
+    ping: pingSchemaOpt,
   })
   .refine((v) => v.maxChoices <= v.options.length, { message: 'Mehr Auswahlmöglichkeiten als Antworten', path: ['maxChoices'] });
 export type PollInput = z.infer<typeof pollInputSchema>;
@@ -259,6 +264,7 @@ export const feedInputSchema = z.object({
   channelId: snowflake,
   template: z.string().min(1).max(1000).default('{title}\n{url}'),
   pingRoleId: snowflake.nullable().optional().default(null),
+  ping: pingSchema,
   enabled: z.boolean().default(true),
 });
 

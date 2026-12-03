@@ -1,6 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { z } from 'zod';
 import { snowflake } from './modules';
+import { pingSchema } from './ping';
+
+const pingSchemaOpt = pingSchema.optional();
 
 /**
  * Reine Logik für Wahlen, Beschlüsse, Zähl-Kanal und Statistik-Kanäle (ohne Discord-Abhängigkeit, gut testbar).
@@ -60,6 +63,8 @@ export const electionInputSchema = z
     repeatDays: z.number().int().min(1).max(3650).nullable().optional().default(null),
     /** Kandidaten direkt eintragen (z. B. bei Wiederwahl) */
     candidates: z.array(snowflake).max(25).default(() => []),
+    /** Wer beim Veröffentlichen gepingt wird (weggelassen = Standard aus den Einstellungen) */
+    ping: pingSchemaOpt,
   })
   .refine((v) => v.votesPerVoter <= Math.max(v.seats, 1) || v.votesPerVoter === 1, { message: 'Stimmen pro Person dürfen die Anzahl der Sitze nicht übersteigen', path: ['votesPerVoter'] })
   .refine((v) => !v.repeatDays || v.repeatDays * 24 > v.nominationHours + v.votingHours, { message: 'Der Wiederholungsabstand muss länger als die Wahl selbst sein', path: ['repeatDays'] });
@@ -76,6 +81,8 @@ export const resolutionInputSchema = z.object({
   /** Mindestanzahl abgegebener Stimmen (inkl. Enthaltungen), 0 = kein Quorum */
   quorum: z.number().int().min(0).max(100_000).default(0),
   hours: z.number().min(0.25).max(24 * 30).default(24),
+  /** Wer beim Veröffentlichen gepingt wird (weggelassen = Standard aus den Einstellungen) */
+  ping: pingSchemaOpt,
 });
 export type ResolutionInput = z.infer<typeof resolutionInputSchema>;
 

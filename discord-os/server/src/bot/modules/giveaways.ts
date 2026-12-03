@@ -9,6 +9,7 @@ import {
 } from 'discord.js';
 import type { Giveaway } from '@prisma/client';
 import { z } from 'zod';
+import { defaultPing, itemPing, pingAllowed, pingText } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { RpcError } from '../../shared/bus';
 import { snowflake, type ModuleConfig } from '../../shared/modules';
@@ -107,11 +108,8 @@ export async function publishGiveaway(ctx: BotContext, id: number) {
   const { config } = await ctx.config.get(g.guildId, 'giveaways');
   const ch = await channelOf(ctx, g);
   const active = { ...g, status: 'ACTIVE' as const };
-  const msg = await ch.send({
-    content: config.pingRoleId ? `<@&${config.pingRoleId}>` : undefined,
-    ...buildMessage(active, 0, config),
-    allowedMentions: { roles: config.pingRoleId ? [config.pingRoleId] : [] },
-  });
+  const ping = itemPing(g.ping, defaultPing(config));
+  const msg = await ch.send({ content: pingText(ping) || undefined, ...buildMessage(active, 0, config), allowedMentions: pingAllowed(ping) });
   const updated = await prisma.giveaway.update({ where: { id }, data: { status: 'ACTIVE', messageId: msg.id } });
   emit(ctx, updated);
   return updated;

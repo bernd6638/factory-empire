@@ -290,6 +290,18 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     expect(badFeed.status).toBe(400);
   });
 
+  it('Pings: Giveaway speichert die Auswahl, Ticket-Antwort reicht sie an den Bot weiter', async () => {
+    const ping = { roleIds: ['910000000000000070'], userIds: ['910000000000000301'], everyone: 'here' };
+    const created = await req('POST', `/guilds/${guildId}/giveaways`, { channelId: '910000000000000050', prize: 'Ping-Test', endsAt: new Date(Date.now() + 3_600_000).toISOString(), ping });
+    expect(created.status).toBe(201);
+    expect((await prisma.giveaway.findUnique({ where: { id: created.body.id } }))!.ping).toEqual(ping);
+    const bad = await req('POST', `/guilds/${guildId}/giveaways`, { channelId: '910000000000000050', prize: 'X', endsAt: new Date(Date.now() + 3_600_000).toISOString(), ping: { everyone: 'alle' } });
+    expect(bad.status).toBe(400);
+    const lookup = await req('GET', `/guilds/${guildId}/members/lookup?ids=910000000000000301,quatsch`);
+    expect(lookup.status).toBe(200);
+    expect(lookup.body).toHaveLength(1);
+  });
+
   it('Push: Gerät anmelden, bestätigen, Fehler zählen, abmelden', async () => {
     const info = await req('GET', `/guilds/${guildId}/push`);
     expect(info.status).toBe(200);

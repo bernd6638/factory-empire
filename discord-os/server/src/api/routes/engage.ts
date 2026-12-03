@@ -79,6 +79,7 @@ pollsRouter.post('/', guildAccess('MODERATOR'), async (req, res) => {
       roleIds: input.roleIds,
       endsAt: input.hours ? new Date(Date.now() + input.hours * 3_600_000) : null,
       createdBy: req.session.user!.id,
+      ...(input.ping ? { ping: input.ping } : {}),
     },
   });
   try {
@@ -342,7 +343,7 @@ feedsRouter.post('/', guildAccess('ADMIN'), async (req, res) => {
 feedsRouter.patch('/:id', guildAccess('ADMIN'), async (req, res) => {
   const f = await prisma.feed.findFirst({ where: { id: intParam(req.params.id), guildId: req.guildId! } });
   if (!f) throw new HttpError(404, 'Feed nicht gefunden', 'NOT_FOUND');
-  const input = validate(feedInputSchema.pick({ channelId: true, template: true, pingRoleId: true, enabled: true }).partial(), req.body);
+  const input = validate(feedInputSchema.pick({ channelId: true, template: true, pingRoleId: true, ping: true, enabled: true }).partial(), req.body);
   const updated = await prisma.feed.update({ where: { id: f.id }, data: { ...input, ...(input.enabled ? { errorCount: 0 } : {}) } });
   res.json({ ...updated, seen: updated.seenIds.length });
 });

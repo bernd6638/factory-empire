@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../shared/prisma';
 import { snowflake } from '../../shared/modules';
+import { pingSchema } from '../../shared/ping';
 import { computeDrawOrder, createSeed, giveawayInputSchema, hashSeed, ticket } from '../../shared/giveaway';
 import { guildAccess } from '../access';
 import { apiBus } from '../bus';
@@ -128,6 +129,7 @@ giveawaysRouter.post('/', guildAccess('MODERATOR'), async (req, res) => {
       requireVerified: input.requireVerified,
       maxEntries: input.maxEntries ?? null,
       reminderMinutes: input.reminderMinutes,
+      ...(input.ping ? { ping: input.ping } : {}),
       seed,
       seedHash,
     },
@@ -155,6 +157,7 @@ const editSchema = z.object({
   requireVerified: z.boolean().optional(),
   maxEntries: z.number().int().min(1).max(1_000_000).nullable().optional(),
   reminderMinutes: z.number().int().min(0).max(10080).optional(),
+  ping: pingSchema.optional(),
 });
 
 giveawaysRouter.patch('/:id', guildAccess('MODERATOR'), async (req, res) => {

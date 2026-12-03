@@ -19,6 +19,7 @@ import {
 } from 'discord.js';
 import { Prisma, type Ticket, type TicketPriority } from '@prisma/client';
 import { z } from 'zod';
+import { mergePings, pingAllowed, pingSchema, pingText } from '../../shared/ping';
 import { prisma } from '../../shared/prisma';
 import { renderTemplate } from '../../shared/template';
 import { RpcError } from '../../shared/bus';
@@ -150,8 +151,9 @@ async function createTicket(ctx: BotContext, member: GuildMember, categoryKey: s
     .addFields({ name: 'Erstellt von', value: `<@${member.id}>`, inline: true }, { name: 'Priorität', value: PRIORITY_LABEL[ticket.priority], inline: true });
   if (subject) e.addFields({ name: 'Betreff', value: truncate(subject, 1024) });
 
-  const pings = [`<@${member.id}>`, ...(cfg.pingSupport ? supportRoles.map((r) => `<@&${r}>`) : [])].join(' ');
-  await channel.send({ content: pings, embeds: [e], components: ticketControls(ticket), allowedMentions: { users: [member.id], roles: cfg.pingSupport ? supportRoles : [] } });
+  // Ersteller + Support-Rollen + frei gewählte Pings (global und je Kategorie)
+  const ping = mergePings({ userIds: [member.id], roleIds: cfg.pingSupport ? supportRoles : [] }, cfg.ping, category.ping);
+  await channel.send({ content: pingText(ping), embeds: [e], components: ticketControls(ticket), allowedMentions: pingAllowed(ping) });
 
   ctx.live(guild.id, 'ticket.created', serializeTicket(ticket));
   await ctx.logs.write({
@@ -529,13 +531,13 @@ export const ticketsModule: BotModule = {
       }));
     },
     async 'tickets.reply'(p, ctx) {
-      const input = parse(z.object({ guildId: snowflake, ticketId: z.number().int(), content: z.string().min(1).max(1800), actorName: z.string().max(64) }), p);
+      const input = parse(z.object({ guildId: snowflake, ticketId: z.number().int(), content: z.string().min(1).max(1800), actorName: z.string().max(64), ping: pingSchema }), p);
       const t = await prisma.ticket.findUnique({ where: { id: input.ticketId } });
       if (!t || t.guildId !== input.guildId || !t.channelId || t.status === 'CLOSED') throw new RpcError('NOT_FOUND', 'Ticket nicht gefunden oder geschlossen.');
       const guild = getGuild(ctx, t.guildId);
       const channel = await getSendableChannel(guild, t.channelId);
       if (!channel) throw new RpcError('MISSING_PERMISSIONS', 'Der Bot kann in diesem Ticket nicht schreiben.');
-      await channel.send({ embeds: [embed(COLORS.brand).setAuthor({ name: `${input.actorName} (Dashboard)` }).setDescription(input.content)] });
+      await channel.send({ content: pingText(input.ping) || undefined, embeds: [embed(COLORS.brand).setAuthor({ name: `${input.actorName} (Dashboard)` }).setDescription(input.content)], allowedMentions: pingAllowed(input.ping) });
       return { ok: true };
     },
   },

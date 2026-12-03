@@ -1,5 +1,8 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { pingSchema } from './ping';
+
+const pingSchemaOpt = pingSchema.optional();
 import { snowflake } from './modules';
 
 /**
@@ -51,6 +54,8 @@ export const giveawayInputSchema = z
     requireVerified: z.boolean().default(false),
     maxEntries: z.number().int().min(1).max(1_000_000).nullable().optional(),
     reminderMinutes: z.number().int().min(0).max(10080).default(60),
+    /** Wer beim Veröffentlichen gepingt wird (weggelassen = Standard aus den Einstellungen) */
+    ping: pingSchemaOpt,
   })
   .refine((g) => g.endsAt.getTime() > (g.startsAt?.getTime() ?? Date.now()) + 60_000, { message: 'Das Ende muss mindestens 1 Minute nach dem Start liegen.', path: ['endsAt'] })
   .refine((g) => g.endsAt.getTime() - (g.startsAt?.getTime() ?? Date.now()) <= 90 * 86_400_000, { message: 'Ein Gewinnspiel darf höchstens 90 Tage laufen.', path: ['endsAt'] });

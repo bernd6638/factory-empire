@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pingSchema } from './ping';
 import { CronExpressionParser } from 'cron-parser';
 import { snowflake } from './modules';
 
@@ -52,6 +53,8 @@ export const actionSchema = z.discriminatedUnion('type', [
     content: z.string().min(1).max(2000),
     embed: z.boolean().default(false),
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#6366f1'),
+    /** Wer gepingt wird (Rollen, Mitglieder, @everyone/@here) */
+    ping: pingSchema,
     delaySeconds: delay,
   }),
   z.object({
@@ -60,6 +63,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     channelId: snowflake.nullable().default(null),
     /** Optionaler Text über der Umfrage (z. B. mit @Rolle) */
     content: z.string().max(2000).default(''),
+    ping: pingSchema,
     question: z.string().min(1).max(300),
     answers: z
       .array(z.object({ text: z.string().min(1).max(55), emoji: z.string().max(64).default('') }))

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pingSchema } from './ping';
 
 /**
  * Plugin-/Modul-Definitionen.
@@ -171,6 +172,8 @@ export const ticketCategorySchema = z.object({
   description: z.string().max(100).default(''),
   supportRoleIds: ids,
   welcomeMessage: z.string().max(2000).default(''),
+  /** Zusätzlich pingen, wenn ein Ticket dieser Kategorie eröffnet wird */
+  ping: pingSchema,
 });
 export type TicketCategory = z.infer<typeof ticketCategorySchema>;
 
@@ -183,6 +186,8 @@ export const ticketsSchema = z.object({
   namePattern: text(90, 'ticket-{number}'),
   closeAction: z.enum(['delete', 'archive']).default('delete'),
   pingSupport: z.boolean().default(true),
+  /** Zusätzlich bei jedem neuen Ticket pingen (Rollen, Mitglieder, @here) */
+  ping: pingSchema,
   defaultWelcome: text(2000, 'Hallo {user}! Danke für dein Ticket. Beschreibe bitte dein Anliegen – das Team meldet sich gleich.'),
   panel: z
     .object({
@@ -198,8 +203,8 @@ export const ticketsSchema = z.object({
     .min(1)
     .max(10)
     .default(() => [
-      { key: 'support', label: 'Support', emoji: '🛠️', description: 'Allgemeine Hilfe', supportRoleIds: [], welcomeMessage: '' },
-      { key: 'report', label: 'Meldung', emoji: '🚨', description: 'Einen Nutzer melden', supportRoleIds: [], welcomeMessage: '' },
+      { key: 'support', label: 'Support', emoji: '🛠️', description: 'Allgemeine Hilfe', supportRoleIds: [], welcomeMessage: '', ping: { roleIds: [], userIds: [], everyone: 'none' as const } },
+      { key: 'report', label: 'Meldung', emoji: '🚨', description: 'Einen Nutzer melden', supportRoleIds: [], welcomeMessage: '', ping: { roleIds: [], userIds: [], everyone: 'none' as const } },
     ]),
 });
 
@@ -329,6 +334,8 @@ export const giveawaysSchema = z.object({
   buttonEmoji: text(32, '🎉'),
   dmWinners: z.boolean().default(true),
   pingRoleId: optId,
+  /** Standard-Pings (Rollen, Mitglieder, @everyone) */
+  ping: pingSchema,
   announceTemplate: text(1000, '🎉 Glückwunsch {winners}! Ihr habt **{prize}** gewonnen.'),
   reminderTemplate: text(500, '⏰ Nur noch {time} – letzte Chance für **{prize}**!'),
 });
@@ -362,6 +369,8 @@ export const voiceaiSchema = z.object({
 export const electionsSchema = z.object({
   /** Wird bei neuen Wahlen und Beschlüssen erwähnt */
   pingRoleId: optId,
+  /** Standard-Pings (Rollen, Mitglieder, @everyone) */
+  ping: pingSchema,
   /** Zwischenstand (Anzahl abgegebener Stimmen) in der Wahlnachricht anzeigen */
   showTurnout: z.boolean().default(true),
   /** Gewählte per DM benachrichtigen */
@@ -468,6 +477,8 @@ export const pollsSchema = z.object({
   /** Wer darf /umfrage benutzen (leer = nur Team mit „Nachrichten verwalten“) */
   creatorRoleIds: ids,
   pingRoleId: optId,
+  /** Standard-Pings (Rollen, Mitglieder, @everyone) */
+  ping: pingSchema,
 });
 
 // ─────────────── Reputation ───────────────
@@ -534,6 +545,8 @@ export const recapSchema = z.object({
   yearly: z.boolean().default(true),
   hour: z.number().int().min(0).max(23).default(18),
   pingRoleId: optId,
+  /** Standard-Pings (Rollen, Mitglieder, @everyone) */
+  ping: pingSchema,
 });
 
 // ─────────────── Registry ───────────────

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Clock, Download, Hand, Inbox, LayoutPanelTop, Lock, Plus, Send, Settings2, Ticket as TicketIcon, Trash2 } from 'lucide-react';
+import { BarChart3, Clock, Download, Hand, Inbox, LayoutPanelTop, Lock, Plus, Send, Settings2, Ticket as TicketIcon, Trash2, AtSign } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -13,6 +13,7 @@ import { Modal, useConfirm, useToast } from '../components/ui/overlay';
 import { ChannelSelect, MultiRoleSelect } from '../components/ui/pickers';
 import { ModuleToggle, SaveBar } from '../components/ui/module';
 import { CHART, ChartTooltip, axisProps } from '../components/ui/chart';
+import { NO_PING, PingPicker, type Ping } from '../components/ui/ping';
 
 const STATUS = { OPEN: { label: 'Offen', color: 'green' }, CLAIMED: { label: 'In Bearbeitung', color: 'blue' }, CLOSED: { label: 'Geschlossen', color: 'gray' } } as const;
 const PRIORITY = { LOW: { label: 'Niedrig', color: 'green' }, NORMAL: { label: 'Normal', color: 'blue' }, HIGH: { label: 'Hoch', color: 'yellow' }, URGENT: { label: 'Dringend', color: 'red' } } as const;
@@ -23,6 +24,8 @@ function TicketDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [reply, setReply] = useState('');
+  const [replyPing, setReplyPing] = useState<Ping>({ ...NO_PING });
+  const [showPing, setShowPing] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
   const key = ['ticket', guildId, id];
   const { data, isLoading, error } = useQuery({ queryKey: key, queryFn: () => api.get<{ ticket: Ticket; messages: TicketMessage[] }>(`/guilds/${guildId}/tickets/${id}`) });
@@ -37,7 +40,7 @@ function TicketDetail({ id, onClose }: { id: number; onClose: () => void }) {
       void qc.invalidateQueries({ queryKey: key });
       void qc.invalidateQueries({ queryKey: ['tickets'] });
     });
-  const send = useMutation({ mutationFn: () => act('reply', { content: reply }), onSuccess: () => setReply(''), onError: toast.error });
+  const send = useMutation({ mutationFn: () => act('reply', { content: reply, ping: replyPing }), onSuccess: () => (setReply(''), setReplyPing({ ...NO_PING }), setShowPing(false)), onError: toast.error });
   const close = useMutation({ mutationFn: (reason: string) => act('close', { reason }, 'Ticket geschlossen'), onError: toast.error });
   const claim = useMutation({ mutationFn: () => act('assign', {}, 'Ticket übernommen'), onError: toast.error });
   const prio = useMutation({ mutationFn: (priority: string) => act('priority', { priority }, 'Priorität geändert'), onError: toast.error });
@@ -86,9 +89,13 @@ function TicketDetail({ id, onClose }: { id: number; onClose: () => void }) {
             <div ref={bottom} />
           </div>
           {t.status !== 'CLOSED' && (
-            <div className="flex gap-2">
-              <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Antwort im Ticket-Kanal senden …" className="min-h-[44px]" maxLength={1800} onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && reply && send.mutate()} />
-              <Button variant="primary" icon={Send} disabled={!reply.trim()} loading={send.isPending} onClick={() => send.mutate()} />
+            <div className="space-y-2">
+              {showPing && <PingPicker compact value={replyPing} onChange={setReplyPing} />}
+              <div className="flex gap-2">
+                <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Antwort im Ticket-Kanal senden …" className="min-h-[44px]" maxLength={1800} onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && reply && send.mutate()} />
+                <Button variant={showPing || replyPing.roleIds.length + replyPing.userIds.length > 0 || replyPing.everyone !== 'none' ? 'primary' : 'ghost'} icon={AtSign} title="Jemanden pingen" onClick={() => setShowPing((s) => !s)} />
+                <Button variant="primary" icon={Send} disabled={!reply.trim()} loading={send.isPending} onClick={() => send.mutate()} />
+              </div>
             </div>
           )}
         </div>
@@ -249,13 +256,14 @@ function SettingsTab() {
               </Select>
             </Field>
             {c.closeAction === 'archive' && <Field label="Archiv-Kategorie"><ChannelSelect kinds={['category']} value={c.archiveCategoryId} onChange={(v) => m.update((d) => void (d.archiveCategoryId = v))} /></Field>}
-            <div className="sm:col-span-2"><Switch label="Support-Team pingen" checked={c.pingSupport} onChange={(v) => m.update((d) => void (d.pingSupport = v))} /></div>
+            <div className="sm:col-span-2"><Switch label="Support-Rollen pingen" description="Die oben gewählten Support-Rollen bei jedem neuen Ticket pingen" checked={c.pingSupport} onChange={(v) => m.update((d) => void (d.pingSupport = v))} /></div>
+            <Field label="Zusätzlich bei jedem neuen Ticket pingen" className="sm:col-span-2"><PingPicker value={c.ping} onChange={(v) => m.update((d) => void (d.ping = v))} /></Field>
             <Field label="Standard-Begrüßung" className="sm:col-span-2" hint="{user} {username} {server} {category}"><Textarea value={c.defaultWelcome} maxLength={2000} onChange={(e) => m.update((d) => void (d.defaultWelcome = e.target.value))} /></Field>
           </div>
         </Card>
       </div>
       <Card>
-        <CardHeader title="Ticket-Kategorien" description="Bis zu 10 Kategorien (bis 5 als Buttons, darüber als Auswahlmenü)" icon={TicketIcon} actions={<Button icon={Plus} disabled={c.categories.length >= 10} onClick={() => m.update((d) => void d.categories.push({ key: `kategorie-${d.categories.length + 1}`, label: 'Neue Kategorie', emoji: '📩', description: '', supportRoleIds: [], welcomeMessage: '' }))}>Kategorie</Button>} />
+        <CardHeader title="Ticket-Kategorien" description="Bis zu 10 Kategorien (bis 5 als Buttons, darüber als Auswahlmenü)" icon={TicketIcon} actions={<Button icon={Plus} disabled={c.categories.length >= 10} onClick={() => m.update((d) => void d.categories.push({ key: `kategorie-${d.categories.length + 1}`, label: 'Neue Kategorie', emoji: '📩', description: '', supportRoleIds: [], welcomeMessage: '', ping: { ...NO_PING } }))}>Kategorie</Button>} />
         <div className="grid gap-4 p-5 lg:grid-cols-2">
           {c.categories.map((cat, i) => (
             <div key={i} className="space-y-3 rounded-xl border border-line bg-panel-2/40 p-4">
@@ -268,6 +276,7 @@ function SettingsTab() {
               <Field label="Beschreibung"><Input value={cat.description} maxLength={100} onChange={(e) => m.update((d) => void (d.categories[i]!.description = e.target.value))} /></Field>
               <Field label="Zusätzliche Support-Rollen"><MultiRoleSelect value={cat.supportRoleIds} onChange={(v) => m.update((d) => void (d.categories[i]!.supportRoleIds = v))} /></Field>
               <Field label="Eigene Begrüßung" hint="Leer = Standard-Begrüßung"><Textarea value={cat.welcomeMessage} maxLength={2000} className="min-h-[64px]" onChange={(e) => m.update((d) => void (d.categories[i]!.welcomeMessage = e.target.value))} /></Field>
+              <Field label="Bei Tickets dieser Kategorie zusätzlich pingen"><PingPicker compact value={cat.ping} onChange={(v) => m.update((d) => void (d.categories[i]!.ping = v))} /></Field>
             </div>
           ))}
         </div>

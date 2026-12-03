@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { snowflake } from '../../shared/modules';
+import { pingSchema } from '../../shared/ping';
 import { computeRecap, previousPeriod, type RecapPeriod } from '../../shared/recap';
 import { guildAccess } from '../access';
 import { apiBus } from '../bus';
@@ -35,6 +36,6 @@ recapRouter.get('/', guildAccess('VIEWER'), async (req, res) => {
 });
 
 recapRouter.post('/post', guildAccess('ADMIN'), async (req, res) => {
-  const body = validate(query.extend({ channelId: snowflake.nullable().optional() }), req.body ?? {});
-  res.json(await apiBus().call('recap.post', { guildId: req.guildId, period: toPeriod(body), channelId: body.channelId ?? null }, 30_000));
+  const body = validate(query.extend({ channelId: snowflake.nullable().optional(), ping: pingSchema.nullable().optional() }), req.body ?? {});
+  res.json(await apiBus().call('recap.post', { guildId: req.guildId, period: toPeriod(body), channelId: body.channelId ?? null, ping: body.ping ?? null }, 30_000));
 });
