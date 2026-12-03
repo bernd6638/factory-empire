@@ -5,6 +5,7 @@ import { childLogger } from '../shared/logger';
 import { NOTICE_EVENT_TYPES, toNotice, type NoticeData } from '../shared/notices';
 import type { LiveEvent } from '../shared/bus';
 import { apiBus } from './bus';
+import { redis } from '../shared/redis';
 
 const log = childLogger('push');
 
@@ -71,7 +72,7 @@ export async function sendTo(sub: Sub, payload: PushPayload): Promise<boolean> {
 export async function sendDetailed(sub: Sub, payload: PushPayload): Promise<SendResult> {
   await vapidKeys();
   try {
-    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: payload.kind === 'raid' ? 'high' : 'normal', timeout: 10_000 });
+    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 86_400, urgency: 'high', timeout: 10_000 });
     await prisma.pushSubscription.update({ where: { id: sub.id }, data: { lastSentAt: new Date(), failures: 0 } }).catch(() => undefined);
     return { ok: true };
   } catch (err: any) {
@@ -159,13 +160,42 @@ export function clearPushQueue() {
   lastSent.clear();
 }
 
-/** Leitet relevante Live-Ereignisse als Push weiter. */
+/** Verlauf der letzten Benachrichtigungen pro Server (für die Glocke – auch wenn das Dashboard zu war). */
+export const HISTORY_SIZE = 100;
+const historyKey = (guildId: string) => `dos:notices:${guildId}`;
+
+export interface StoredNotice extends NoticeData {
+  id: string;
+  at: number;
+}
+
+export async function remember(guildId: string, notice: NoticeData, at: number) {
+  const item: StoredNotice = { ...notice, id: `${at}-${Math.random().toString(36).slice(2, 8)}`, at };
+  const r = redis();
+  await r.lpush(historyKey(guildId), JSON.stringify(item));
+  await r.ltrim(historyKey(guildId), 0, HISTORY_SIZE - 1);
+  await r.expire(historyKey(guildId), 30 * 86_400);
+}
+
+export async function history(guildId: string, limit = HISTORY_SIZE): Promise<StoredNotice[]> {
+  const rows = await redis().lrange(historyKey(guildId), 0, limit - 1);
+  return rows.flatMap((r) => {
+    try {
+      return [JSON.parse(r) as StoredNotice];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** Leitet relevante Live-Ereignisse als Push weiter und speichert sie im Verlauf. */
 export function startPushDispatcher() {
   const types = new Set<string>(NOTICE_EVENT_TYPES);
   void apiBus().onEvent((ev: LiveEvent) => {
     if (!ev.guildId || !types.has(ev.type)) return;
     const notice = toNotice(ev.type, ev.data);
     if (!notice) return;
+    remember(ev.guildId, notice, ev.ts).catch((err) => log.debug({ err: err?.message }, 'Verlauf nicht gespeichert'));
     dispatch(ev.guildId, notice, ev.ts).catch((err) => log.warn({ err: err?.message }, 'Push-Versand fehlgeschlagen'));
   });
 }

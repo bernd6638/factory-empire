@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertOctagon, Bell, BellRing, CheckCheck, Cog, FileText, Gavel, Gift, Heart, Lightbulb, Mic, Rss, ScrollText, Settings2, ShieldAlert, Smartphone, Ticket, UserPlus, Vote, Workflow, type LucideIcon } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../../lib/api';
 import { useNavigate } from 'react-router-dom';
 import { NOTICE_EVENT_TYPES, NOTICE_KINDS, toNotice, type NoticeKind } from '@shared/notices';
 import { useLive } from '../../lib/live';
@@ -50,25 +52,43 @@ const NoticeCtx = createContext<Ctx>({ notices: [], unread: 0, markAllRead: () =
 /** Sammelt Benachrichtigungen pro Server (im Browser gespeichert, max. 50). */
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const guildId = useGuildId();
-  const key = `dos:notices:${guildId}`;
-  const [notices, setNotices] = useState<Notice[]>([]);
-  useEffect(() => {
+  const canMod = useCan('MODERATOR');
+  const readKey = `dos:notices-read:${guildId}`;
+  const clearKey = `dos:notices-cleared:${guildId}`;
+  const load = (k: string) => {
     try {
-      setNotices(JSON.parse(localStorage.getItem(key) ?? '[]'));
+      return Number(localStorage.getItem(k) ?? 0);
     } catch {
-      setNotices([]);
+      return 0;
     }
-  }, [key]);
-  const persist = useCallback(
-    (next: Notice[]) => {
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {
-        /* Speicher nicht verfügbar */
-      }
-    },
-    [key],
-  );
+  };
+  const save = (k: string, v: number) => {
+    try {
+      localStorage.setItem(k, String(v));
+    } catch {
+      /* Speicher nicht verfügbar */
+    }
+  };
+  const [readAt, setReadAt] = useState(0);
+  const [clearedAt, setClearedAt] = useState(0);
+  const [live, setLive] = useState<Notice[]>([]);
+  useEffect(() => {
+    setReadAt(load(readKey));
+    setClearedAt(load(clearKey));
+    setLive([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guildId]);
+
+  // Verlauf vom Server: enthält auch alles, was passiert ist, während das Dashboard zu war
+  const { data: stored } = useQuery({
+    queryKey: ['notice-history', guildId],
+    queryFn: () => api.get<Omit<Notice, 'read'>[]>(`/guilds/${guildId}/push/history`),
+    enabled: !!guildId && canMod,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 10_000,
+  });
+
   // Zugriff dieses Geräts für Push bestätigen (läuft sonst nach 14 Tagen aus)
   useEffect(() => {
     if (guildId) void refreshPush(guildId);
@@ -79,21 +99,37 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!n) return;
     // Ohne Push (eingeschränkter Modus): Browser-Benachrichtigung direkt aus dem offenen Dashboard
     void showLocalNotification(n.title, n.body, `/guild/${guildId}/${n.link ?? ''}`);
-    setNotices((prev) => {
-      const next = [{ ...n, at: ev.ts, id: `${ev.type}-${ev.ts}-${Math.random().toString(36).slice(2, 7)}`, read: false }, ...prev].slice(0, 50);
-      persist(next);
-      return next;
-    });
+    setLive((prev) => [{ ...n, at: ev.ts, id: `live-${ev.ts}-${Math.random().toString(36).slice(2, 7)}`, read: false }, ...prev].slice(0, 100));
   });
-  const markAllRead = () =>
-    setNotices((prev) => {
-      const next = prev.map((n) => ({ ...n, read: true }));
-      persist(next);
-      return next;
-    });
+
+  const notices = useMemo(() => {
+    const all = [...live, ...(stored ?? []).map((n) => ({ ...n, read: false }))];
+    // Live-Meldung und gespeicherte Meldung desselben Ereignisses nur einmal zeigen
+    const seen = new Set<string>();
+    return all
+      .filter((n) => n.at > clearedAt)
+      .sort((x, y) => y.at - x.at)
+      .filter((n) => {
+        const k = `${n.at}|${n.title}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 100)
+      .map((n) => ({ ...n, read: n.at <= readAt }));
+  }, [live, stored, clearedAt, readAt]);
+
+  const markAllRead = () => {
+    const now = Date.now();
+    setReadAt(now);
+    save(readKey, now);
+  };
   const clear = () => {
-    setNotices([]);
-    persist([]);
+    const now = Date.now();
+    setClearedAt(now);
+    setReadAt(now);
+    save(clearKey, now);
+    save(readKey, now);
   };
   return <NoticeCtx.Provider value={{ notices, unread: notices.filter((n) => !n.read).length, markAllRead, clear }}>{children}</NoticeCtx.Provider>;
 }
@@ -213,7 +249,7 @@ export function NotificationBell() {
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.15 }} className="card absolute right-0 z-50 mt-2 w-[min(380px,calc(100vw-2rem))] overflow-hidden bg-panel shadow-2xl">
+          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.15 }} className="card fixed inset-x-2 top-[calc(env(safe-area-inset-top)+3.75rem)] z-50 overflow-hidden bg-panel shadow-2xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-[380px]">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div className="font-semibold">Benachrichtigungen</div>
               <div className="flex gap-1">
@@ -236,7 +272,7 @@ export function NotificationBell() {
                 <span className="flex-1">Benachrichtigungen auf dem Desktop / Handy aktivieren</span>
               </button>
             )}
-            <div className="max-h-[420px] overflow-y-auto">
+            <div className="max-h-[min(420px,calc(100dvh-env(safe-area-inset-top)-12rem))] overflow-y-auto overscroll-contain">
               {notices.length === 0 ? (
                 <div className="px-6 py-10 text-center text-sm text-fg-subtle">
                   <Bell className="mx-auto mb-3 h-8 w-8 opacity-40" />

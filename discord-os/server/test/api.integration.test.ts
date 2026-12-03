@@ -330,6 +330,12 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     await dispatch(guildId, { kind: 'log', title: 'b', body: '' });
     expect((await prisma.pushSubscription.findUnique({ where: { endpoint } }))!.failures).toBe(before + 1);
     clearPushQueue();
+    // Verlauf für die Glocke
+    const { remember } = await import('../src/api/push');
+    await remember(guildId, { kind: 'members', title: 'Neues Mitglied', body: 'Lena' }, Date.now());
+    const hist = await req('GET', `/guilds/${guildId}/push/history`);
+    expect(hist.body[0]).toMatchObject({ kind: 'members', title: 'Neues Mitglied' });
+    await redis().del(`dos:notices:${guildId}`);
     expect((await req('POST', `/guilds/${guildId}/push/subscribe`, { subscription: { endpoint: 'http://unsicher.example/x', keys: { p256dh: 'aaaaaaaaaaaa', auth: 'aaaaaaaaaa' } } })).status).toBe(400);
     expect((await req('POST', `/guilds/${guildId}/push/unsubscribe`, { endpoint })).status).toBe(200);
     expect(await prisma.pushSubscription.findUnique({ where: { endpoint } })).toBeNull();

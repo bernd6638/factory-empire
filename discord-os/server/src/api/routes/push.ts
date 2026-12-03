@@ -4,7 +4,7 @@ import { prisma } from '../../shared/prisma';
 import { NOTICE_KIND_KEYS, NOTICE_KINDS, DEFAULT_PUSH_KINDS } from '../../shared/notices';
 import { guildAccess } from '../access';
 import { HttpError, validate } from '../http';
-import { sendDetailed, vapidKeys } from '../push';
+import { history, sendDetailed, vapidKeys } from '../push';
 
 /** Push-Benachrichtigungen für dieses Gerät und diesen Server (ab Moderator). */
 export const pushRouter = Router({ mergeParams: true });
@@ -70,4 +70,9 @@ pushRouter.post('/test', guildAccess('MODERATOR'), async (req, res) => {
   const r = await sendDetailed(sub, { title: '🔔 Test-Benachrichtigung', body: 'Push funktioniert! Ab jetzt bekommst du jede Aktion des Bots mit.', url: `/guild/${req.guildId}`, tag: `test:${Date.now()}`, kind: 'test', guildId: req.guildId!, guildName: null });
   if (!r.ok) throw new HttpError(502, r.error ?? 'Der Push-Dienst hat die Nachricht abgelehnt.', 'PUSH_FAILED');
   res.json({ ok: true, service: new URL(sub.endpoint).hostname });
+});
+
+/** Verlauf der letzten Benachrichtigungen dieses Servers (für die Glocke). */
+pushRouter.get('/history', guildAccess('MODERATOR'), async (req, res) => {
+  res.json(await history(req.guildId!));
 });
