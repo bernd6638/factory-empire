@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mein Snap-Viewer</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --txt:#e8eaed; --muted:#9aa0ab; --accent:#fffc00; --me:#2b6cff; --them:#272c36;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--txt);height:100vh;overflow:hidden}
+  header{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--panel);
+         border-bottom:1px solid var(--line)}
+  .logo{width:34px;height:34px;background:var(--accent);border-radius:9px;display:grid;place-items:center;
+        font-size:20px}
+  header h1{font-size:16px;margin:0;font-weight:600}
+  header .priv{margin-left:auto;font-size:12px;color:var(--muted)}
+
+  /* Start screen */
+  #start{height:calc(100vh - 59px);display:grid;place-items:center;padding:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+        padding:30px;max-width:560px;width:100%}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 20px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input[type=text]{width:100%;padding:11px 13px;background:var(--panel2);border:1px solid var(--line);
+       border-radius:10px;color:var(--txt);font-size:15px}
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  .drop{margin-top:16px;border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;
+        cursor:pointer;transition:.15s;background:var(--panel2)}
+  .drop:hover,.drop.over{border-color:var(--accent);background:#20242e}
+  .drop b{color:var(--txt)} .drop span{display:block;color:var(--muted);font-size:13px;margin-top:6px}
+  .btn{margin-top:18px;width:100%;padding:12px;background:var(--accent);color:#000;font-weight:700;
+       border:none;border-radius:10px;font-size:15px;cursor:pointer}
+  .btn:disabled{opacity:.4;cursor:default}
+  .note{margin-top:16px;font-size:12px;color:var(--muted);line-height:1.5}
+  .loaded{margin-top:12px;font-size:13px;color:#7fe08a}
+
+  /* App layout */
+  #app{display:none;height:calc(100vh - 59px)}
+  .tabs{display:flex;gap:4px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .tab{padding:8px 16px;border-radius:9px;cursor:pointer;font-size:14px;color:var(--muted);border:none;background:none}
+  .tab.active{background:var(--panel2);color:var(--txt)}
+  .tab .cnt{color:var(--muted);font-size:12px;margin-left:6px}
+  .view{height:calc(100% - 55px);overflow:hidden}
+
+  /* Chats */
+  .split{display:flex;height:100%}
+  .convlist{width:300px;border-right:1px solid var(--line);overflow-y:auto;background:var(--panel)}
+  .search{padding:10px}.search input{width:100%}
+  .conv{padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .conv:hover{background:var(--panel2)} .conv.active{background:var(--panel2)}
+  .conv .n{font-weight:600;font-size:14px}
+  .conv .m{color:var(--muted);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:70%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.4;word-wrap:break-word}
+  .msg.me{background:var(--me);align-self:flex-end;border-bottom-right-radius:4px}
+  .msg.them{background:var(--them);align-self:flex-start;border-bottom-left-radius:4px}
+  .msg .meta{font-size:11px;opacity:.65;margin-top:4px}
+  .msg .media{font-style:italic;opacity:.85}
+  .empty{color:var(--muted);text-align:center;margin-top:60px}
+
+  /* Grid (snaps/memories) */
+  .grid{height:100%;overflow-y:auto;padding:18px;display:grid;
+        grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;align-content:start}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .item .t{font-size:13px;font-weight:600}
+  .item .d{color:var(--muted);font-size:12px;margin-top:4px}
+  .item a{color:var(--me);font-size:12px;text-decoration:none;margin-top:8px;display:inline-block}
+  .badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:6px;background:var(--panel2);
+         color:var(--muted);margin-top:8px}
+  ::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">👻</div>
+  <h1>Mein Snap-Viewer</h1>
+  <div class="priv">🔒 Läuft 100 % lokal · nichts wird hochgeladen</div>
+</header>
+
+<!-- START -->
+<div id="start">
+  <div class="card">
+    <h2>Deine Daten ansehen</h2>
+    <p>Lade deinen offiziellen Snapchat-Datenexport (den <b>„Meine Daten"</b>-Download) hier rein.
+       Alles bleibt in deinem Browser.</p>
+
+    <label>Dein Benutzername</label>
+    <input type="text" id="username" placeholder="z. B. max_mustermann" autocomplete="off">
+
+    <div class="drop" id="drop">
+      <b>Dateien hierher ziehen</b> oder klicken
+      <span>Das entpackte Export-Ordner oder einzelne <code>.json</code>-Dateien<br>
+      (chat_history.json, snap_history.json, memories_history.json, account.json)</span>
+      <input type="file" id="files" multiple webkitdirectory style="display:none">
+      <input type="file" id="filesFlat" multiple accept=".json" style="display:none">
+    </div>
+    <div class="loaded" id="loaded"></div>
+
+    <button class="btn" id="go" disabled>Öffnen</button>
+    <div class="note">
+      Export anfordern: Snapchat → Einstellungen → <b>Meine Daten</b> → Daten anfordern.
+      Du bekommst per Mail ein ZIP. Entpacken und hier reinladen.
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="tabs">
+    <button class="tab active" data-v="chats">Chats <span class="cnt" id="c-chats"></span></button>
+    <button class="tab" data-v="snaps">Snaps <span class="cnt" id="c-snaps"></span></button>
+    <button class="tab" data-v="mem">Memories <span class="cnt" id="c-mem"></span></button>
+  </div>
+
+  <div class="view" id="v-chats">
+    <div class="split">
+      <div class="convlist">
+        <div class="search"><input type="text" id="convsearch" placeholder="Suchen…"></div>
+        <div id="convs"></div>
+      </div>
+      <div class="messages" id="msgs"><div class="empty">Wähle links einen Chat.</div></div>
+    </div>
+  </div>
+
+  <div class="view" id="v-snaps" style="display:none"><div class="grid" id="snaps"></div></div>
+  <div class="view" id="v-mem" style="display:none"><div class="grid" id="mem"></div></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let ME="";                 // eigener Username (lowercase)
+let FILES={};              // name -> parsed json
+let DATA={convs:{}, snaps:[], mem:[]};
+
+// ---------- Datei-Einlesen ----------
+const drop=$('#drop'), picker=$('#files'), pickerFlat=$('#filesFlat');
+drop.addEventListener('click',()=>pickerFlat.click());
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>readFiles(ev.dataTransfer.files));
+picker.addEventListener('change',e=>readFiles(e.target.files));
+pickerFlat.addEventListener('change',e=>readFiles(e.target.files));
+
+async function readFiles(fileList){
+  const wanted=/(chat_history|snap_history|memories_history|account)\.json$/i;
+  let count=0;
+  for(const f of fileList){
+    if(!wanted.test(f.name)) continue;
+    try{
+      const txt=await f.text();
+      const key=f.name.toLowerCase().replace(/^.*\//,'');
+      FILES[key]=JSON.parse(txt);
+      count++;
+    }catch(err){ console.warn('Konnte',f.name,'nicht lesen',err); }
+  }
+  const names=Object.keys(FILES);
+  $('#loaded').textContent = names.length
+    ? '✓ Geladen: '+names.join(', ') : '';
+  // Username evtl. aus account.json vorausfüllen
+  if(FILES['account.json'] && !$('#username').value){
+    const u=findUsername(FILES['account.json']);
+    if(u) $('#username').value=u;
+  }
+  updateGo();
+}
+
+$('#username').addEventListener('input',updateGo);
+function updateGo(){
+  $('#go').disabled = !($('#username').value.trim() && Object.keys(FILES).length);
+}
+
+function findUsername(obj){
+  // tiefensuche nach einem feld das "username" heißt
+  let res=null;
+  (function walk(o){
+    if(res||!o||typeof o!=='object')return;
+    for(const k in o){
+      if(/user\s*name/i.test(k) && typeof o[k]==='string'){res=o[k];return;}
+      if(typeof o[k]==='object') walk(o[k]);
+    }
+  })(obj);
+  return res;
+}
+
+// ---------- Parsing (defensiv gegenüber Feldnamen) ----------
+function g(obj,...keys){ // erster passender key (case-insensitiv)
+  for(const want of keys){
+    for(const k in obj){ if(k.toLowerCase()===want.toLowerCase()) return obj[k]; }
+  }
+  return undefined;
+}
+function collectArrays(root){ // alle arrays mit label aus top-level keys
+  const out=[];
+  if(Array.isArray(root)) out.push({label:'',rows:root});
+  else if(root&&typeof root==='object')
+    for(const k in root) if(Array.isArray(root[k])) out.push({label:k,rows:root[k]});
+  return out;
+}
+
+function build(){
+  ME=$('#username').value.trim().toLowerCase();
+  DATA={convs:{}, snaps:[], mem:[]};
+
+  // CHATS
+  if(FILES['chat_history.json']){
+    for(const {label,rows} of collectArrays(FILES['chat_history.json'])){
+      const sentByLabel=/sent/i.test(label);
+      for(const r of rows){
+        const from=(g(r,'From','Sender')||'').toString();
+        const partner = decidePartner(r,from,label);
+        const isMe = decideIsMe(r,from,sentByLabel);
+        const text = g(r,'Content','Text','Body')||'';
+        const type = (g(r,'Media Type','MediaType','Type')||'TEXT').toString();
+        const time = g(r,'Created','Timestamp','Date')||'';
+        (DATA.convs[partner] ||= []).push({isMe,text,type,time,from});
+      }
+    }
+    for(const p in DATA.convs) DATA.convs[p].sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  }
+
+  // SNAPS
+  if(FILES['snap_history.json'])
+    for(const {label,rows} of collectArrays(FILES['snap_history.json']))
+      for(const r of rows)
+        DATA.snaps.push({
+          from:(g(r,'From','Sender')||'—').toString(),
+          dir:/sent/i.test(label)?'Gesendet':'Empfangen',
+          type:(g(r,'Media Type','Type')||'').toString(),
+          time:(g(r,'Created','Date','Timestamp')||'').toString()
+        });
+
+  // MEMORIES
+  if(FILES['memories_history.json'])
+    for(const {rows} of collectArrays(FILES['memories_history.json']))
+      for(const r of rows)
+        DATA.mem.push({
+          type:(g(r,'Media Type','Type')||'').toString(),
+          time:(g(r,'Date','Created','Timestamp')||'').toString(),
+          link:(g(r,'Download Link','Link','Url','URL')||'').toString()
+        });
+  DATA.mem.sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+  DATA.snaps.sort((a,b)=>String(b.time).localeCompare(String(a.time)));
+}
+
+function decidePartner(r,from,label){
+  // Gesprächspartner = das Feld "Conversation Title" wenn vorhanden,
+  // sonst der andere als ich
+  const title=g(r,'Conversation Title','Conversation','Chat');
+  if(title) return title.toString();
+  if(from && from.toLowerCase()!==ME) return from;
+  // bei gesendeten Nachrichten steckt der partner evtl. woanders
+  const to=g(r,'To','Recipient','Conversation Partner');
+  if(to) return to.toString();
+  return from||'Unbekannt';
+}
+function decideIsMe(r,from,sentByLabel){
+  const flag=g(r,'IsSender','Is Sender');
+  if(typeof flag==='boolean') return flag;
+  if(from) return from.toLowerCase()===ME;
+  return sentByLabel;
+}
+
+// ---------- Rendering ----------
+function render(){
+  const convNames=Object.keys(DATA.convs);
+  $('#c-chats').textContent=convNames.length?('('+convNames.length+')'):'';
+  $('#c-snaps').textContent=DATA.snaps.length?('('+DATA.snaps.length+')'):'';
+  $('#c-mem').textContent=DATA.mem.length?('('+DATA.mem.length+')'):'';
+  renderConvs();
+  renderGrid('#snaps',DATA.snaps.map(s=>({
+    t:s.from, d:s.time, badge:(s.dir+' · '+s.type)
+  })),'Keine Snaps gefunden.');
+  renderGrid('#mem',DATA.mem.map(m=>({
+    t:(m.type||'Memory'), d:m.time, badge:m.type,
+    link:m.link&&/^https?:/i.test(m.link)?m.link:null
+  })),'Keine Memories gefunden.');
+}
+
+function renderConvs(filter=''){
+  const box=$('#convs'); box.innerHTML='';
+  const names=Object.keys(DATA.convs)
+    .filter(n=>n.toLowerCase().includes(filter.toLowerCase()))
+    .sort((a,b)=>{
+      const la=DATA.convs[a].at(-1)?.time||'', lb=DATA.convs[b].at(-1)?.time||'';
+      return String(lb).localeCompare(String(la));
+    });
+  if(!names.length){box.innerHTML='<div class="empty" style="margin-top:30px">Keine Chats.</div>';return;}
+  for(const n of names){
+    const last=DATA.convs[n].at(-1);
+    const prev=last?(last.type!=='TEXT'&&last.type!=='Text'?('['+last.type+']'):last.text):'';
+    const el=document.createElement('div');
+    el.className='conv';
+    el.innerHTML=`<div class="n">${esc(n)}</div><div class="m">${esc(prev||'')}</div>`;
+    el.onclick=()=>{document.querySelectorAll('.conv').forEach(c=>c.classList.remove('active'));
+                    el.classList.add('active'); openConv(n);};
+    box.appendChild(el);
+  }
+}
+function openConv(name){
+  const box=$('#msgs'); box.innerHTML='';
+  for(const m of DATA.convs[name]){
+    const el=document.createElement('div');
+    el.className='msg '+(m.isMe?'me':'them');
+    const isText=/^text$/i.test(m.type)||!m.type;
+    const body=isText?esc(m.text):`<span class="media">[${esc(m.type)}]${m.text?' '+esc(m.text):''}</span>`;
+    el.innerHTML=`${body}<div class="meta">${m.isMe?'Ich':esc(m.from||name)} · ${esc(m.time)}</div>`;
+    box.appendChild(el);
+  }
+  box.scrollTop=box.scrollHeight;
+}
+function renderGrid(sel,items,emptyMsg){
+  const box=$(sel); box.innerHTML='';
+  if(!items.length){box.innerHTML=`<div class="empty">${emptyMsg}</div>`;return;}
+  for(const it of items){
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<div class="t">${esc(it.t||'')}</div>
+      <div class="d">${esc(it.d||'')}</div>
+      ${it.badge?`<span class="badge">${esc(it.badge)}</span>`:''}
+      ${it.link?`<br><a href="${encodeURI(it.link)}" target="_blank" rel="noopener">Öffnen ↗</a>`:''}`;
+    box.appendChild(el);
+  }
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// ---------- Tabs & Start ----------
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  for(const v of ['chats','snaps','mem']) $('#v-'+v).style.display='none';
+  $('#v-'+t.dataset.v).style.display='';
+});
+$('#convsearch').addEventListener('input',e=>renderConvs(e.target.value));
+
+$('#go').onclick=()=>{
+  build(); render();
+  $('#start').style.display='none';
+  $('#app').style.display='';
+};
+</script>
+</body>
+</html>
