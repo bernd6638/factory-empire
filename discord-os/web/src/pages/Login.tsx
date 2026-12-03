@@ -35,7 +35,7 @@ export function LoginPage() {
   if (me) return <Navigate to={returnTo} replace />;
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 pt-[calc(env(safe-area-inset-top)+2.5rem)] pb-[calc(env(safe-area-inset-bottom)+2.5rem)]">
       <div className="pointer-events-none absolute top-1/4 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-brand-500/20 blur-[140px]" />
       <div className="pointer-events-none absolute right-[10%] bottom-0 h-[380px] w-[380px] rounded-full bg-accent-500/15 blur-[120px]" />
       <div className="relative grid w-full max-w-5xl items-center gap-10 lg:grid-cols-2">

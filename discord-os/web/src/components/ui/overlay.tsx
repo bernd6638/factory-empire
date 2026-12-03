@@ -26,13 +26,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
           <motion.div
             role="dialog"
             aria-modal="true"
-            className={cn('card relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none bg-panel sm:rounded-2xl', widths[size])}
+            className={cn('card relative flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full flex-col overflow-hidden rounded-b-none bg-panel pb-[env(safe-area-inset-bottom)] sm:max-h-[92vh] sm:rounded-2xl sm:pb-0', widths[size])}
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
+            <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
               <div>
                 <h2 className="text-lg font-semibold">{title}</h2>
                 {description && <p className="mt-0.5 text-sm text-fg-muted">{description}</p>}
@@ -41,8 +41,8 @@ export function Modal({ open, onClose, title, description, children, footer, siz
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="overflow-y-auto px-6 py-5">{children}</div>
-            {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-panel-2/50 px-6 py-4">{footer}</div>}
+            <div className="overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">{children}</div>
+            {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line bg-panel-2/50 px-5 py-3 sm:px-6 sm:py-4">{footer}</div>}
           </motion.div>
         </div>
       )}
@@ -74,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastCtx.Provider value={push}>
       {children}
       {createPortal(
-        <div className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2">
+        <div className="pointer-events-none fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[60] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 lg:bottom-4">
           <AnimatePresence>
             {toasts.map((t) => {
               const Icon = icons[t.kind];

@@ -14,7 +14,7 @@ export function SaveBar({ dirty, saving, onSave, onReset }: { dirty: boolean; sa
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-          className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 lg:pl-72"
+          className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 lg:bottom-4 lg:pl-72"
         >
           <div className="card flex w-full max-w-2xl items-center justify-between gap-3 bg-panel-2/95 px-4 py-3 shadow-glow">
             <span className="text-sm text-fg-muted">

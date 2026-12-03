@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, Gauge, ChevronDown, Share, Smartphone, SquarePlus, ChevronsLeft, ChevronsRight, ChevronsUpDown, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
+import { Bot, Gauge, ChevronDown, LayoutDashboard, MessageSquare, Share, Smartphone, SquarePlus, Users, Zap, BarChart3, ChevronsLeft, ChevronsRight, ChevronsUpDown, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -309,6 +309,59 @@ function SearchButton() {
   );
 }
 
+/** Suche als Symbol (nur auf dem Handy, dort ist kein Platz für die Suchleiste). */
+function SearchIconButton() {
+  const { openPalette } = useQuickActions();
+  return (
+    <button onClick={openPalette} className="rounded-xl border border-line bg-panel-2/70 p-2.5 text-fg-muted transition hover:text-fg md:hidden" aria-label="Suchen">
+      <Search className="h-4 w-4" />
+    </button>
+  );
+}
+
+/** Untere Navigationsleiste für das Handy (wie in einer App), mit Abstand zum Home-Balken. */
+function MobileTabBar({ onMenu }: { onMenu: () => void }) {
+  const guildId = useGuildId();
+  const { data: guild } = useGuild();
+  const { openPalette } = useQuickActions();
+  const rank = guild ? ACCESS_RANK[guild.access] : 0;
+  const base = `/guild/${guildId}`;
+  const isMod = rank >= ACCESS_RANK.MODERATOR;
+  const tabs = [
+    { to: base, end: true, label: 'Start', icon: LayoutDashboard },
+    { to: `${base}/members`, end: false, label: 'Mitglieder', icon: Users },
+    isMod ? { to: `${base}/messages`, end: false, label: 'Nachrichten', icon: MessageSquare } : { to: `${base}/analytics`, end: false, label: 'Statistik', icon: BarChart3 },
+  ];
+  const tab = (t: (typeof tabs)[number]) => (
+    <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cn('flex flex-1 flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium transition', isActive ? 'text-brand-300' : 'text-fg-subtle active:text-fg')}>
+      {({ isActive }) => (
+        <>
+          <t.icon className={cn('h-[22px] w-[22px]', isActive && 'drop-shadow-[0_0_8px_rgba(88,101,255,0.6)]')} />
+          {t.label}
+        </>
+      )}
+    </NavLink>
+  );
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-panel/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-none lg:hidden" aria-label="Hauptnavigation">
+      <div className="mx-auto flex max-w-lg items-end px-2">
+        {tab(tabs[0]!)}
+        {tab(tabs[1]!)}
+        <div className="flex flex-1 justify-center">
+          <button onClick={openPalette} className="-mt-5 mb-1 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent-500 text-white shadow-glow ring-4 ring-base transition active:scale-95" aria-label="Schnellaktionen und Suche">
+            <Zap className="h-6 w-6" />
+          </button>
+        </div>
+        {tab(tabs[2]!)}
+        <button onClick={onMenu} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10.5px] font-medium text-fg-subtle active:text-fg">
+          <Menu className="h-[22px] w-[22px]" />
+          Menü
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 /** Rahmen aller Server-Seiten: Sidebar, Topbar, Seitenübergänge, Live-Abo, Benachrichtigungen, Schnellaktionen. */
 export function GuildLayout() {
   const guildId = useGuildId();
@@ -336,8 +389,8 @@ export function GuildLayout() {
             {mobileOpen && (
               <>
                 <motion.div className="fixed inset-0 z-40 bg-black/70 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} />
-                <motion.aside className="fixed inset-y-0 left-0 z-50 w-72 border-r border-line bg-panel lg:hidden" initial={{ x: -300 }} animate={{ x: 0 }} exit={{ x: -300 }} transition={{ type: 'spring', stiffness: 400, damping: 38 }}>
-                  <button className="absolute top-5 right-3 z-10 rounded-lg p-2 text-fg-muted" onClick={() => setMobileOpen(false)} aria-label="Menü schließen">
+                <motion.aside className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] border-r border-line bg-panel pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] lg:hidden" initial={{ x: -320 }} animate={{ x: 0 }} exit={{ x: -320 }} transition={{ type: 'spring', stiffness: 400, damping: 38 }}>
+                  <button className="absolute top-[calc(env(safe-area-inset-top)+1rem)] right-3 z-10 rounded-lg p-2 text-fg-muted" onClick={() => setMobileOpen(false)} aria-label="Menü schließen">
                     <X className="h-5 w-5" />
                   </button>
                   <Sidebar collapsed={false} mobile onNavigate={() => setMobileOpen(false)} />
@@ -346,28 +399,35 @@ export function GuildLayout() {
             )}
           </AnimatePresence>
 
-          <header className="glass sticky top-0 z-20 border-b border-line/70">
-            <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-              <button className="rounded-lg p-2 text-fg-muted hover:bg-white/[0.05] lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menü">
+          {/* Oben: auf dem Handy unter Notch/Statusleiste beginnen (installierte App) */}
+          <header className="glass sticky top-0 z-20 border-b border-line/70 pt-[env(safe-area-inset-top)]">
+            <div className="flex h-14 items-center gap-2 pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:h-16 sm:gap-3 sm:px-6">
+              <button className="-ml-1 rounded-xl p-2.5 text-fg-muted hover:bg-white/[0.05] lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Menü">
                 <Menu className="h-5 w-5" />
               </button>
+              {/* Handy: Seitentitel statt breiter Suchleiste */}
+              <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
+                {current && <current.icon className="h-4 w-4 shrink-0 text-brand-300" />}
+                <span className="truncate text-[15px] font-semibold">{current?.label ?? 'Discord OS'}</span>
+              </div>
               <div className="hidden min-w-0 items-center gap-2 text-sm xl:flex">
                 {current && <current.icon className="h-4 w-4 text-brand-300" />}
                 <span className="truncate font-medium text-fg-muted">{current?.label}</span>
               </div>
-              <div className="flex flex-1 justify-center xl:px-6">
+              <div className="hidden flex-1 justify-center md:flex xl:px-6">
                 <SearchButton />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <SearchIconButton />
                 <BotStatusPill />
-                <QuickActionsMenu />
+                <div className="hidden lg:block"><QuickActionsMenu /></div>
                 <NotificationBell />
                 <ProfileMenu />
               </div>
             </div>
           </header>
 
-          <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <main className="mx-auto max-w-[1480px] px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8">
             {isLoading ? (
               <LoadingBlock />
             ) : error ? (
@@ -380,6 +440,7 @@ export function GuildLayout() {
               </AnimatePresence>
             )}
           </main>
+          <MobileTabBar onMenu={() => setMobileOpen(true)} />
         </div>
       </QuickActionsProvider>
     </NotificationProvider>
@@ -387,5 +448,5 @@ export function GuildLayout() {
 }
 
 export function PlainLayout({ children }: { children: ReactNode }) {
-  return <div className="min-h-screen">{children}</div>;
+  return <div className="min-h-screen pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">{children}</div>;
 }

@@ -30,7 +30,7 @@ export function ServersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto max-w-6xl px-4 pt-[calc(env(safe-area-inset-top)+2rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:px-6 lg:py-12">
       <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <LogoMark size={40} />

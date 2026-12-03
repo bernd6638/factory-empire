@@ -62,6 +62,16 @@
   body {
     @apply bg-base text-fg font-sans antialiased;
     font-feature-settings: 'cv11', 'ss01';
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  /* iPhone zoomt bei Eingabefeldern unter 16 px automatisch hinein – auf dem Handy daher 16 px */
+  @media (max-width: 640px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
   /* Hintergrund-Lichtschein als eigene, GPU-beschleunigte Ebene (wird nur einmal gezeichnet) */
   body::before {
