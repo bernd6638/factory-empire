@@ -145,7 +145,7 @@ async function handleApplication(i: ComponentInteraction, args: string[], ctx: B
       const msg = await ch?.send(reviewMessage(a, f)).catch(() => null);
       if (msg) await prisma.application.update({ where: { id: a.id }, data: { reviewMessageId: msg.id } });
     }
-    ctx.live(i.guildId, 'staff.application', { id: a.id, status: 'PENDING' });
+    ctx.live(i.guildId, 'staff.application', { id: a.id, status: 'PENDING', isNew: true, username: i.member.displayName, form: f.name });
     await i.reply({ embeds: [success('Deine Bewerbung ist eingegangen! Das Team meldet sich bei dir.')], flags: MessageFlags.Ephemeral });
     return;
   }

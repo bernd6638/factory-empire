@@ -123,7 +123,7 @@ async function refreshElection(ctx: BotContext, id: number) {
 }
 
 function emitElection(ctx: BotContext, e: Election, extra: Record<string, unknown> = {}) {
-  ctx.live(e.guildId, 'election.updated', { id: e.id, status: e.status, ...extra });
+  ctx.live(e.guildId, 'election.updated', { id: e.id, status: e.status, title: e.title, ...extra });
 }
 
 export async function publishElection(ctx: BotContext, id: number) {
@@ -240,7 +240,8 @@ export async function endElection(ctx: BotContext, id: number, actorId?: string)
     }
   }
   await ctx.logs.write({ guildId: e.guildId, category: 'server', type: 'election', summary: `Wahl „${e.title}“ beendet – ${winners.length} gewählt, ${votes.length} Stimmzettel`, actorId: actorId ?? null, data: { electionId: e.id, winners, turnout: votes.length } });
-  emitElection(ctx, updated, { ended: true });
+  const winnerNames = (await Promise.all(winners.map((w) => guild.members.fetch(w).then((m) => m.displayName).catch(() => null)))).filter(Boolean);
+  emitElection(ctx, updated, { ended: true, winnerNames });
   return updated;
 }
 
@@ -348,7 +349,7 @@ export async function endResolution(ctx: BotContext, id: number, actorId?: strin
     })
     .catch(() => undefined);
   await ctx.logs.write({ guildId: r.guildId, category: 'server', type: 'resolution', summary: `Beschluss „${r.title}“ ${outcome.passed ? 'angenommen' : 'abgelehnt'} (${counts.yes}/${counts.no}/${counts.abstain})`, actorId: actorId ?? null, data: { resolutionId: id, ...counts } });
-  ctx.live(r.guildId, 'resolution.updated', { id, status: 'ENDED', passed: outcome.passed });
+  ctx.live(r.guildId, 'resolution.updated', { id, status: 'ENDED', passed: outcome.passed, title: r.title });
   return updated;
 }
 

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -5,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 // Im Entwicklungsmodus leitet Vite /api und /ws an das Backend (Port 3001) weiter.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Gemeinsamer Code mit dem Server (nur Dateien ohne Node-Abhängigkeiten importieren, z. B. notices.ts)
+  resolve: { alias: { '@shared': fileURLToPath(new URL('../server/src/shared', import.meta.url)) } },
   server: {
     port: 5173,
     proxy: {

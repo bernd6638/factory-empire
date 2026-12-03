@@ -4,6 +4,7 @@ import {
   Coins,
   Gift,
   LayoutDashboard,
+  PartyPopper,
   BarChart2,
   Briefcase,
   DatabaseBackup,
@@ -52,6 +53,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: '', label: 'Control Center', icon: LayoutDashboard, min: 'VIEWER', keywords: 'start übersicht status warnungen' },
       { to: 'analytics', label: 'Live Analytics', icon: Activity, min: 'VIEWER', keywords: 'statistik diagramme wachstum dashboard' },
+      { to: 'recap', label: 'Server-Rückblick', icon: PartyPopper, min: 'VIEWER', keywords: 'rückblick wrapped jahr monat statistik top' },
     ],
   },
   {

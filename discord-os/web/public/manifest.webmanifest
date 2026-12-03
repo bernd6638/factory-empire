@@ -1,0 +1,22 @@
+{
+  "name": "Discord OS",
+  "short_name": "Discord OS",
+  "description": "Dein Discord-Server im Griff – Moderation, Wahlen, Tickets und Live-Statistiken.",
+  "lang": "de",
+  "id": "/",
+  "start_url": "/servers",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06070a",
+  "theme_color": "#06070a",
+  "categories": ["utilities", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Server auswählen", "url": "/servers", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

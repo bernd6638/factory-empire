@@ -122,6 +122,10 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     await prisma.staffTask.deleteMany({ where: { guildId } });
     await prisma.inviteJoin.deleteMany({ where: { guildId } });
     await prisma.reputationLog.deleteMany({ where: { guildId } });
+    await prisma.pushSubscription.deleteMany({ where: { userId: ownerId } });
+    await prisma.guildStatHour.deleteMany({ where: { guildId } });
+    await prisma.memberDailyStat.deleteMany({ where: { guildId } });
+    await prisma.memberProfile.deleteMany({ where: { guildId } });
     await prisma.shopItem.deleteMany({ where: { guildId } });
     await prisma.guild.deleteMany({ where: { id: guildId } });
     await prisma.dashboardPermission.deleteMany({ where: { guildId } });
@@ -284,6 +288,40 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     expect((await req('POST', `/guilds/${guildId}/backups/1/restore`, { structure: true, modules: false, confirm: 'nein' })).status).toBe(400);
     const badFeed = await req('POST', `/guilds/${guildId}/feeds`, { type: 'rss', source: 'ftp://example.com/feed', channelId: '910000000000000050' });
     expect(badFeed.status).toBe(400);
+  });
+
+  it('Push: Gerät anmelden, bestätigen, Fehler zählen, abmelden', async () => {
+    const info = await req('GET', `/guilds/${guildId}/push`);
+    expect(info.status).toBe(200);
+    expect(info.body.publicKey).toMatch(/^[A-Za-z0-9_-]{80,}$/);
+    expect(info.body.subscription).toBeNull();
+    const endpoint = 'https://push.example.invalid/send/e2e-device';
+    const sub = await req('POST', `/guilds/${guildId}/push/subscribe`, { subscription: { endpoint, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } }, kinds: ['raid', 'ticket'] });
+    expect(sub.status).toBe(201);
+    expect((await req('GET', `/guilds/${guildId}/push?endpoint=${encodeURIComponent(endpoint)}`)).body.subscription).toMatchObject({ active: true, kinds: ['raid', 'ticket'] });
+    expect((await req('POST', `/guilds/${guildId}/push/refresh`, { endpoint })).body.active).toBe(true);
+    // Nur passende Arten werden verschickt; der Testendpunkt ist nicht erreichbar → Fehler wird gezählt
+    const { dispatch } = await import('../src/api/push');
+    expect(await dispatch(guildId, { kind: 'automod', title: 'x', body: 'y' })).toBe(0);
+    await dispatch(guildId, { kind: 'raid', title: 'Raid', body: 'Test' });
+    expect((await prisma.pushSubscription.findUnique({ where: { endpoint } }))!.failures).toBe(1);
+    expect((await req('POST', `/guilds/${guildId}/push/subscribe`, { subscription: { endpoint: 'http://unsicher.example/x', keys: { p256dh: 'aaaaaaaaaaaa', auth: 'aaaaaaaaaa' } } })).status).toBe(400);
+    expect((await req('POST', `/guilds/${guildId}/push/unsubscribe`, { endpoint })).status).toBe(200);
+    expect(await prisma.pushSubscription.findUnique({ where: { endpoint } })).toBeNull();
+  });
+
+  it('Server-Rückblick aus den Statistiken', async () => {
+    await prisma.memberProfile.createMany({ data: [{ guildId, userId: '910000000000000501', username: 'Vielschreiber' }, { guildId, userId: '910000000000000502', username: 'Ruhig' }] });
+    // 21:30 UTC = 22:30 in Berlin (Winterzeit) → Nachteulen
+    await prisma.guildStatHour.createMany({ data: [{ guildId, hour: new Date('2026-11-10T21:00:00Z'), messages: 80, joins: 3, voiceMinutes: 120 }, { guildId, hour: new Date('2026-11-11T09:00:00Z'), messages: 20 }, { guildId, hour: new Date('2026-10-05T12:00:00Z'), messages: 50 }] });
+    await prisma.memberDailyStat.createMany({ data: [{ guildId, userId: '910000000000000501', date: new Date('2026-11-10'), messages: 70, voiceMinutes: 120 }, { guildId, userId: '910000000000000502', date: new Date('2026-11-11'), messages: 30 }] });
+    const res = await req('GET', `/guilds/${guildId}/recap?kind=month&year=2026&month=11`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ label: 'November 2026', empty: false, peakHour: 22, totals: { messages: 100, joins: 3, voiceMinutes: 120, activeMembers: 2 }, trend: { messages: 100 } });
+    expect(res.body.personality.title).toBe('Nachteulen');
+    expect(res.body.topChatters[0]).toMatchObject({ username: 'Vielschreiber', value: 70 });
+    expect(res.body.busiestDay).toEqual({ date: '2026-11-10', messages: 80 });
+    expect((await req('GET', `/guilds/${guildId}/recap?kind=month&year=2020&month=1`)).body.empty).toBe(true);
   });
 
   it('Control Center liefert Systemstatus und Warnungen', async () => {

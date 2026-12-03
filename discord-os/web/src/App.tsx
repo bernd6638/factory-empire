@@ -31,6 +31,7 @@ const GrowthPage = lazy(() => import('./pages/Growth'));
 const StaffPage = lazy(() => import('./pages/Staff'));
 const BackupsPage = lazy(() => import('./pages/Backups'));
 const FeedsPage = lazy(() => import('./pages/Feeds'));
+const RecapPage = lazy(() => import('./pages/Recap'));
 
 function NotFound() {
   return (
@@ -74,6 +75,7 @@ export function App() {
           <Route path="staff" element={<Suspense fallback={<LoadingBlock />}><StaffPage /></Suspense>} />
           <Route path="backups" element={<Suspense fallback={<LoadingBlock />}><BackupsPage /></Suspense>} />
           <Route path="feeds" element={<Suspense fallback={<LoadingBlock />}><FeedsPage /></Suspense>} />
+          <Route path="recap" element={<Suspense fallback={<LoadingBlock />}><RecapPage /></Suspense>} />
           <Route path="giveaways" element={<Suspense fallback={<LoadingBlock />}><GiveawaysPage /></Suspense>} />
           <Route path="server" element={<Suspense fallback={<LoadingBlock />}><ServerPage /></Suspense>} />
           <Route path="members" element={<Suspense fallback={<LoadingBlock />}><MembersPage /></Suspense>} />

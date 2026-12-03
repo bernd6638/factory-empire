@@ -217,6 +217,27 @@ Postet neue Beiträge automatisch in einen Kanal:
 
 Beim Hinzufügen prüft das Dashboard, ob der Feed lesbar ist. Bereits vorhandene Beiträge werden nicht nachgepostet. Nachricht mit Platzhaltern (`{title}` `{url}` `{author}` `{feed}` `{date}`), optional mit Rollen-Ping. Abfrage alle 10 Minuten (einstellbar), höchstens 3 neue Beiträge pro Abfrage. Nach 20 Fehlern in Folge pausiert ein Feed automatisch.
 
+## Server-Rückblick
+
+Monats- und Jahresrückblick wie Spotify Wrapped. Das Dashboard („Server-Rückblick“) zeigt für jeden Monat und jedes Jahr:
+
+- den **Server-Charakter** nach der aktivsten Uhrzeit: Nachteulen, Frühaufsteher, Feierabend-Gang usw.
+- **Nachrichten**, **aktive Mitglieder** (mit Vergleich zum Vorzeitraum), **Voice-Zeit** und **Neuzugänge**
+- die **Stars**: fleißigste Schreiber, Voice-Könige, die Hilfsbereitesten (Reputation), die besten Einlader und den Star der Hall of Fame
+- den **Rekordtag**, die **Lieblingsuhrzeit** und den **Lieblingswochentag**, dazu Diagramme pro Tag, Wochentag und Uhrzeit
+- Giveaways, Vorschläge, Umfragen, Wahlen, Tickets und den Zähl-Rekord
+
+„In Discord posten“ schickt den Rückblick als zwei Embeds in einen Kanal. Automatisch geht der Monatsrückblick am 1. jedes Monats raus und der Jahresrückblick am 1. Januar, jeweils zur eingestellten Uhrzeit (deutsche Zeit).
+
+## App & Benachrichtigungen
+
+- **Als App installieren:** Das Dashboard ist eine installierbare Web-App (PWA). Auf Android, Windows und Mac geht das über **Profilbild → App installieren** oder über das Installations-Symbol in der Adressleiste. Auf dem iPhone: Safari → Teilen → „Zum Home-Bildschirm“. Die App startet im Vollbild mit eigenem Symbol. Ohne Verbindung zeigt sie eine Offline-Seite.
+- **Benachrichtigungen (Desktop & Handy):** 🔔 Glocke → Zahnrad → „Einschalten“. Auch bei geschlossenem Dashboard kommen Benachrichtigungen zu Raids, Moderation, Tickets, Bewerbungen, Vorschlägen, Wahlergebnissen, Giveaways und fehlgeschlagenen Automatisierungen. Welche Arten du bekommst, wählst du selbst; Auto-Mod ist standardmäßig aus, weil es sehr viele Meldungen sein können. Ein Klick auf die Benachrichtigung öffnet die passende Seite.
+  - Ist das Dashboard des Servers gerade sichtbar, erscheint die Meldung nur in der Glocke, damit nichts doppelt kommt.
+  - Gesendet wird nur an Geräte von Moderatoren und Admins. Hat jemand ein Gerät 14 Tage lang nicht mit dem Dashboard geöffnet, bekommt es keine Benachrichtigungen mehr, bis es wieder geöffnet wird. So erhalten ehemalige Team-Mitglieder keine Meldungen mehr.
+  - Voraussetzung ist eine **https-Adresse** (z. B. die Tailscale-Adresse `https://…ts.net`). Auf dem iPhone funktioniert Push nur in der installierten App (iOS 16.4 oder neuer).
+  - Die nötigen Schlüssel (VAPID) erzeugt Discord OS beim ersten Start selbst und speichert sie in der Datenbank. Wer eigene verwenden will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY` in der `.env`.
+
 ## Control Center
 
 Die Startseite des Dashboards zeigt live:

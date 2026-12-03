@@ -13,7 +13,7 @@ import { apiBus } from './bus';
 const log = childLogger('ws');
 
 /** Ereignisse, die nur Moderatoren (und höher) live sehen dürfen. */
-const MODERATOR_EVENTS = new Set(['log', 'mod.case', 'automod', 'raid', 'ticket.created', 'ticket.updated', 'ticket.message']);
+const MODERATOR_EVENTS = new Set(['log', 'mod.case', 'automod', 'raid', 'ticket.created', 'ticket.updated', 'ticket.message', 'staff.application', 'verification.done', 'verification.kicked', 'invites.join']);
 
 interface Client {
   ws: WebSocket;

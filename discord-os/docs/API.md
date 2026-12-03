@@ -120,6 +120,10 @@ Alle Pfade unter `/api/guilds/:guildId`. Lesen ab Moderator, Ändern ab Admin.
 | GET | `/backups/:id/preview` · `/backups/:id/download` | Wiederherstellungs-Vorschau / JSON |
 | POST | `/backups/:id/restore` | nur Besitzer, `{ structure, modules, confirm: "WIEDERHERSTELLEN" }` |
 | GET/POST/PATCH/DELETE | `/feeds[/:id]` · POST `/feeds/:id/test` | Social-Feeds verwalten / neuesten Beitrag posten |
+| GET | `/recap?kind=month&year=&month=` · `/recap?kind=year&year=` | Server-Rückblick |
+| POST | `/recap/post` | Rückblick in Discord posten (`kind, year, month, channelId`) |
+| GET | `/push?endpoint=` | VAPID-Schlüssel, Arten und Status dieses Geräts |
+| POST | `/push/subscribe` · `/push/refresh` · `/push/unsubscribe` · `/push/test` | Gerät anmelden (`subscription, kinds`), Zugriff bestätigen, abmelden, Test |
 
 ## WebSocket `/ws`
 

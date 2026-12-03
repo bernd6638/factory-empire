@@ -42,6 +42,9 @@ const schema = z.object({
     .optional()
     .transform((v) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean)),
   /** Lokale KI-Dienste für den Sprach-Bot (optional) */
+  /** Optional: eigene VAPID-Schlüssel für Push-Benachrichtigungen (sonst automatisch erzeugt) */
+  VAPID_PUBLIC_KEY: z.string().optional().transform((v) => v || undefined),
+  VAPID_PRIVATE_KEY: z.string().optional().transform((v) => v || undefined),
   VOICE_AI_URL: z.string().url().default('http://localhost:8000').transform((v) => v.replace(/\/+$/, '')),
   OLLAMA_URL: z.string().url().default('http://localhost:11434').transform((v) => v.replace(/\/+$/, '')),
   LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']).default('info'),

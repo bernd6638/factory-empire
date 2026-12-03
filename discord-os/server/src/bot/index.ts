@@ -35,6 +35,7 @@ import { invitesModule } from './modules/invites';
 import { staffModule } from './modules/staff';
 import { backupModule } from './modules/backup';
 import { feedsModule } from './modules/feeds';
+import { recapModule } from './modules/recap';
 
 const log = childLogger('bot');
 
@@ -94,7 +95,7 @@ export async function startBot(): Promise<() => Promise<void>> {
   };
 
   const manager = new ModuleManager(ctx);
-  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule, electionsModule, reactionrolesModule, verificationModule, starboardModule, countingModule, serverstatsModule, suggestionsModule, pollsModule, reputationModule, invitesModule, staffModule, backupModule, feedsModule);
+  manager.register(coreModule, moderationModule, automodModule, loggingModule, levelingModule, welcomeModule, ticketsModule, economyModule, automationModule, voiceModule, messagesModule, giveawaysModule, voiceaiModule, electionsModule, reactionrolesModule, verificationModule, starboardModule, countingModule, serverstatsModule, suggestionsModule, pollsModule, reputationModule, invitesModule, staffModule, backupModule, feedsModule, recapModule);
   manager.register({
     id: 'core',
     rpc: {

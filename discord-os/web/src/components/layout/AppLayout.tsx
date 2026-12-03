@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, Gauge, ChevronDown, ChevronsLeft, ChevronsRight, ChevronsUpDown, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
+import { Bot, Gauge, ChevronDown, Share, Smartphone, SquarePlus, ChevronsLeft, ChevronsRight, ChevronsUpDown, LayoutGrid, LogOut, Menu, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useLiveContext } from '../../lib/live';
 import { setReduceEffects, useReduceEffects } from '../../lib/perf';
+import { useInstall } from '../../lib/pwa';
+import { Modal } from '../ui/overlay';
 import { cn } from '../../lib/format';
 import { ACCESS_RANK, type GuildListItem } from '../../lib/types';
 import { useGuild, useGuildId } from '../../hooks/guild';
@@ -219,9 +221,25 @@ export function BotStatusPill() {
   );
 }
 
+/** Anleitung für iPhone/iPad – Safari bietet keinen Installations-Dialog an. */
+function IosInstallModal({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal open onClose={onClose} size="sm" title="Discord OS auf dem iPhone installieren">
+      <ol className="space-y-4 text-sm">
+        <li className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300">1</span><span>Öffne diese Seite in <b>Safari</b>.</span></li>
+        <li className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300">2</span><span>Tippe unten auf <Share className="inline h-4 w-4" /> <b>Teilen</b>.</span></li>
+        <li className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300">3</span><span>Wähle <SquarePlus className="inline h-4 w-4" /> <b>Zum Home-Bildschirm</b> und tippe auf „Hinzufügen“.</span></li>
+        <li className="flex items-start gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-brand-300">4</span><span>Öffne Discord OS vom Home-Bildschirm. Danach kannst du über die 🔔 Glocke Benachrichtigungen einschalten.</span></li>
+      </ol>
+    </Modal>
+  );
+}
+
 function ProfileMenu() {
   const { data: me } = useMe();
   const reduce = useReduceEffects();
+  const install = useInstall();
+  const [iosHelp, setIosHelp] = useState(false);
   const [open, setOpen] = useState(false);
   const ref = useClickOutside(() => setOpen(false));
   const logout = async () => {
@@ -250,6 +268,18 @@ function ProfileMenu() {
                 <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all', reduce ? 'left-[18px]' : 'left-0.5')} />
               </span>
             </button>
+            {(install.state === 'prompt' || install.state === 'ios') && (
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  if (install.state === 'ios') setIosHelp(true);
+                  else void install.install();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-brand-300 hover:bg-brand-500/10"
+              >
+                <Smartphone className="h-4 w-4" /> App installieren
+              </button>
+            )}
             <Link to="/servers" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-fg-muted hover:bg-white/[0.04] hover:text-fg">
               <LayoutGrid className="h-4 w-4" /> Serverauswahl
             </Link>
@@ -259,6 +289,7 @@ function ProfileMenu() {
           </motion.div>
         )}
       </AnimatePresence>
+      {iosHelp && <IosInstallModal onClose={() => setIosHelp(false)} />}
     </div>
   );
 }

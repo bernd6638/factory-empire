@@ -33,6 +33,9 @@ import { controlRouter } from './routes/control';
 import { voiceaiRouter } from './routes/voiceai';
 import { electionsRouter, resolutionsRouter } from './routes/elections';
 import { communityRouter, rolePanelsRouter } from './routes/community';
+import { pushRouter } from './routes/push';
+import { recapRouter } from './routes/recap';
+import { startPushDispatcher } from './push';
 import { backupsRouter, feedsRouter, invitesRouter, pollsRouter, reputationRouter, staffRouter, suggestionsRouter } from './routes/engage';
 
 const log = childLogger('api');
@@ -117,6 +120,8 @@ export function createApp() {
   guild.use('/staff', staffRouter);
   guild.use('/backups', backupsRouter);
   guild.use('/feeds', feedsRouter);
+  guild.use('/push', pushRouter);
+  guild.use('/recap', recapRouter);
   guild.use('/giveaways', giveawaysRouter);
   guild.use('/control', controlRouter);
   guild.use('/voiceai', voiceaiRouter);
@@ -129,7 +134,18 @@ export function createApp() {
   // Gebautes Frontend ausliefern (SPA-Fallback auf index.html)
   const webDist = path.resolve(__dirname, '../../../web/dist');
   if (fs.existsSync(path.join(webDist, 'index.html'))) {
-    app.use(express.static(webDist, { index: false, maxAge: '1h', setHeaders: (res, file) => file.includes(`${path.sep}assets${path.sep}`) && res.setHeader('Cache-Control', 'public, max-age=31536000, immutable') }));
+    app.use(
+      express.static(webDist, {
+        index: false,
+        maxAge: '1h',
+        setHeaders: (res, file) => {
+          if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          // Service Worker und Manifest immer frisch, damit App-Updates sofort ankommen
+          else if (file.endsWith(`${path.sep}sw.js`) || file.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
+          if (file.endsWith('.webmanifest')) res.setHeader('Content-Type', 'application/manifest+json');
+        },
+      }),
+    );
     app.get(/^(?!\/api|\/ws).*/, (_req, res) => res.sendFile(path.join(webDist, 'index.html')));
   } else {
     app.get('/', (_req, res) => res.type('text/plain').send('Discord OS API läuft. Frontend nicht gebaut – "npm run build" ausführen oder "npm run dev" für die Entwicklung nutzen.'));
@@ -144,6 +160,7 @@ export async function startApi(): Promise<() => Promise<void>> {
   const app = createApp();
   const server = http.createServer(app);
   const stopWs = attachWebSocket(server);
+  startPushDispatcher();
   apiBus(); // Bus früh initialisieren
   await new Promise<void>((resolve) => server.listen(e.API_PORT, e.API_HOST, resolve));
   log.info(`Dashboard & API: ${e.PUBLIC_URL} (lauscht auf ${e.API_HOST}:${e.API_PORT})`);

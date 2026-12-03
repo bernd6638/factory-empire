@@ -90,7 +90,7 @@ export async function createSuggestion(ctx: BotContext, member: GuildMember, con
   }
   lastSubmit.set(key, Date.now());
   const updated = await prisma.suggestion.update({ where: { id: s.id }, data: { messageId: msg.id, threadId } });
-  ctx.live(member.guild.id, 'suggestion.new', { id: s.id, number: s.number });
+  ctx.live(member.guild.id, 'suggestion.new', { id: s.id, number: s.number, username: config.anonymous ? null : member.displayName, content: truncate(content, 160) });
   return { suggestion: updated, url: msg.url };
 }
 

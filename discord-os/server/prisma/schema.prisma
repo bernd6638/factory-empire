@@ -880,3 +880,33 @@ model Feed {
   @@index([guildId])
   @@index([enabled, lastCheckedAt])
 }
+
+// ─────────────────────────── Push-Benachrichtigungen ───────────────────────────
+
+/// Interne Einstellungen der Installation (z. B. automatisch erzeugte VAPID-Schlüssel)
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// Ein Gerät (Browser/Handy), das Push-Benachrichtigungen für bestimmte Server erhält
+model PushSubscription {
+  id         Int      @id @default(autoincrement())
+  userId     String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  /// Server, für die dieses Gerät Benachrichtigungen erhält
+  guildIds   String[] @default([])
+  /// Arten (raid, mod, ticket, …); leer = alle
+  kinds      String[] @default([])
+  /// Zuletzt beim Öffnen des Dashboards bestätigt (Zugriff wird dabei geprüft)
+  verifiedAt DateTime @default(now())
+  lastSentAt DateTime?
+  failures   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}

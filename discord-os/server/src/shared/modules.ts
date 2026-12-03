@@ -525,6 +525,17 @@ export const feedsSchema = z.object({
   maxPerCheck: z.number().int().min(1).max(10).default(3),
 });
 
+// ─────────────── Server-Rückblick ───────────────
+export const recapSchema = z.object({
+  channelId: optId,
+  /** Am 1. jedes Monats den Vormonat posten */
+  monthly: z.boolean().default(true),
+  /** Am 1. Januar das ganze Jahr posten */
+  yearly: z.boolean().default(true),
+  hour: z.number().int().min(0).max(23).default(18),
+  pingRoleId: optId,
+});
+
 // ─────────────── Registry ───────────────
 
 export const MODULES = {
@@ -711,6 +722,14 @@ export const MODULES = {
     category: 'Werkzeuge',
     defaultEnabled: false,
     schema: feedsSchema,
+  },
+  recap: {
+    name: 'Server-Rückblick',
+    description: 'Monats- und Jahresrückblick wie Spotify Wrapped: Top-Schreiber, Voice-Könige, Lieblingsuhrzeit und mehr.',
+    icon: 'PartyPopper',
+    category: 'Community',
+    defaultEnabled: true,
+    schema: recapSchema,
   },
   voice: {
     name: 'Voice-Manager',

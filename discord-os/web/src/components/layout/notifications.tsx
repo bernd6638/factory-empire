@@ -1,14 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertOctagon, Bell, CheckCheck, Gavel, Gift, ShieldAlert, Ticket, Workflow, type LucideIcon } from 'lucide-react';
+import { AlertOctagon, Bell, BellRing, CheckCheck, FileText, Gavel, Gift, Lightbulb, Settings2, ShieldAlert, Smartphone, Ticket, Vote, Workflow, type LucideIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useLive, type LiveEvent } from '../../lib/live';
+import { NOTICE_EVENT_TYPES, NOTICE_KINDS, toNotice, type NoticeKind } from '@shared/notices';
+import { useLive } from '../../lib/live';
 import { cn, relative } from '../../lib/format';
-import { useGuildId } from '../../hooks/guild';
+import { refreshPush, showLocalNotification, usePush } from '../../lib/push';
+import { useInstall } from '../../lib/pwa';
+import { useCan, useGuildId } from '../../hooks/guild';
+import { Badge, Button, Switch } from '../ui/core';
+import { Modal, useToast } from '../ui/overlay';
 
 export interface Notice {
   id: string;
-  kind: 'mod' | 'automod' | 'raid' | 'ticket' | 'giveaway' | 'automation';
+  kind: NoticeKind;
   title: string;
   body: string;
   at: number;
@@ -16,40 +21,17 @@ export interface Notice {
   read: boolean;
 }
 
-const ICONS: Record<Notice['kind'], { icon: LucideIcon; tone: string }> = {
+const ICONS: Record<NoticeKind, { icon: LucideIcon; tone: string }> = {
   mod: { icon: Gavel, tone: 'text-amber-300 bg-amber-500/10 ring-amber-500/25' },
   automod: { icon: ShieldAlert, tone: 'text-accent-400 bg-accent-500/10 ring-accent-500/25' },
   raid: { icon: AlertOctagon, tone: 'text-red-300 bg-red-500/10 ring-red-500/25' },
   ticket: { icon: Ticket, tone: 'text-electric-400 bg-electric-500/10 ring-electric-500/25' },
   giveaway: { icon: Gift, tone: 'text-brand-300 bg-brand-500/10 ring-brand-500/25' },
   automation: { icon: Workflow, tone: 'text-red-300 bg-red-500/10 ring-red-500/25' },
+  suggestion: { icon: Lightbulb, tone: 'text-amber-300 bg-amber-500/10 ring-amber-500/25' },
+  application: { icon: FileText, tone: 'text-emerald-300 bg-emerald-500/10 ring-emerald-500/25' },
+  election: { icon: Vote, tone: 'text-brand-300 bg-brand-500/10 ring-brand-500/25' },
 };
-
-const CASE: Record<string, string> = { WARN: 'Verwarnung', TIMEOUT: 'Timeout', UNTIMEOUT: 'Timeout aufgehoben', KICK: 'Kick', BAN: 'Bann', UNBAN: 'Entbannung', NOTE: 'Notiz' };
-
-/** Wandelt Live-Ereignisse in Benachrichtigungen um (nur relevante, nicht jedes Ereignis). */
-function toNotice(ev: LiveEvent): Omit<Notice, 'id' | 'read'> | null {
-  const d = ev.data;
-  switch (ev.type) {
-    case 'mod.case':
-      if (!d.active && d.type === 'WARN') return null;
-      return { kind: 'mod', title: `Fall #${d.caseNumber}: ${CASE[d.type] ?? d.type}`, body: `${d.userTag ?? d.userId}${d.reason ? ` – ${d.reason}` : ''}`, at: ev.ts, link: 'moderation' };
-    case 'automod':
-      return { kind: 'automod', title: `Auto-Mod: ${d.label}`, body: `${d.username} · Aktion: ${d.action}`, at: ev.ts, link: 'logs' };
-    case 'raid':
-      return { kind: 'raid', title: 'Raid erkannt', body: `${d.joins} Beitritte in ${d.intervalSeconds}s – Sperre ${d.lockdownMinutes} Min.`, at: ev.ts, link: 'moderation' };
-    case 'ticket.created':
-      return { kind: 'ticket', title: `Neues Ticket #${d.number}`, body: d.subject ?? `von ${d.ownerTag ?? 'Unbekannt'}`, at: ev.ts, link: `tickets?ticket=${d.id}` };
-    case 'giveaway.updated':
-      if (!d.ended) return null;
-      return { kind: 'giveaway', title: 'Gewinnspiel beendet', body: d.winners?.length ? `${d.winners.length} Gewinner gezogen` : 'Keine gültigen Teilnehmer', at: ev.ts, link: 'giveaways' };
-    case 'automation.run':
-      if (!d.error) return null;
-      return { kind: 'automation', title: `Automatisierung „${d.name}“ fehlgeschlagen`, body: d.error, at: ev.ts, link: 'automations' };
-    default:
-      return null;
-  }
-}
 
 interface Ctx {
   notices: Notice[];
@@ -81,12 +63,18 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     },
     [key],
   );
-  useLive(['mod.case', 'automod', 'raid', 'ticket.created', 'giveaway.updated', 'automation.run'], (ev) => {
+  // Zugriff dieses Geräts für Push bestätigen (läuft sonst nach 14 Tagen aus)
+  useEffect(() => {
+    if (guildId) void refreshPush(guildId);
+  }, [guildId]);
+  useLive([...NOTICE_EVENT_TYPES], (ev) => {
     if (ev.guildId !== guildId) return;
-    const n = toNotice(ev);
+    const n = toNotice(ev.type, ev.data);
     if (!n) return;
+    // Dashboard im Hintergrund und kein Push aktiv → Browser-Benachrichtigung direkt anzeigen
+    if (document.hidden) void showLocalNotification(n.title, n.body, `/guild/${guildId}/${n.link ?? ''}`);
     setNotices((prev) => {
-      const next = [{ ...n, id: `${ev.type}-${ev.ts}-${Math.random().toString(36).slice(2, 7)}`, read: false }, ...prev].slice(0, 50);
+      const next = [{ ...n, at: ev.ts, id: `${ev.type}-${ev.ts}-${Math.random().toString(36).slice(2, 7)}`, read: false }, ...prev].slice(0, 50);
       persist(next);
       return next;
     });
@@ -108,9 +96,86 @@ export function useNotices() {
   return useContext(NoticeCtx);
 }
 
+/** Einstellungen für Desktop-/Handy-Benachrichtigungen dieses Geräts. */
+export function NotificationSettings({ onClose }: { onClose: () => void }) {
+  const guildId = useGuildId();
+  const toast = useToast();
+  const push = usePush(guildId);
+  const install = useInstall();
+  const [kinds, setKinds] = useState<string[] | null>(null);
+  const selected = kinds ?? push.activeKinds;
+  const active = push.pushActive || push.localActive;
+  const toggleKind = (k: string) => setKinds(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k]);
+
+  const enable = async () => {
+    try {
+      const mode = await push.enable(selected.length ? selected : push.info?.defaultKinds ?? []);
+      toast.success(mode === 'push' ? 'Benachrichtigungen aktiv – auch wenn das Dashboard geschlossen ist' : 'Benachrichtigungen aktiv, solange das Dashboard (auch im Hintergrund) offen ist');
+    } catch (e) {
+      toast.error(e);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title="Benachrichtigungen auf diesem Gerät" description="Desktop (Windows, Mac) und Handy – für Raids, Tickets, Bewerbungen und mehr">
+      <div className="space-y-5">
+        {push.support === 'ios-install' ? (
+          <div className="flex items-start gap-3 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-4 py-3 text-sm">
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-brand-300" />
+            <div>Auf dem iPhone funktionieren Benachrichtigungen nur in der installierten App: Tippe in Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>, öffne Discord OS dort und komm hierher zurück.</div>
+          </div>
+        ) : push.support === 'insecure' ? (
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-sm text-amber-200">Benachrichtigungen brauchen eine sichere Verbindung (https). Öffne das Dashboard über deine Tailscale-Adresse (https://…ts.net).</div>
+        ) : push.permission === 'denied' ? (
+          <div className="rounded-xl border border-red-500/25 bg-red-500/5 px-4 py-3 text-sm text-red-200">Der Browser blockiert Benachrichtigungen für diese Seite. Klicke links neben der Adresse auf das Schloss-Symbol → Benachrichtigungen → <b>Zulassen</b>, und lade die Seite neu.</div>
+        ) : null}
+
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-line/70 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className={cn('rounded-lg p-2 ring-1', active ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/25' : 'bg-panel-3 text-fg-subtle ring-line')}><BellRing className="h-5 w-5" /></div>
+            <div>
+              <div className="text-sm font-medium">{push.pushActive ? 'Aktiv – auch wenn das Dashboard zu ist' : push.localActive ? 'Aktiv, solange das Dashboard offen ist' : 'Aus'}</div>
+              <div className="text-xs text-fg-subtle">{push.pushActive ? `Für ${push.info?.subscription?.guilds ?? 1} Server auf diesem Gerät` : 'Gilt nur für diesen Browser bzw. dieses Handy'}</div>
+            </div>
+          </div>
+          {active ? (
+            <Button size="sm" variant="ghost" loading={push.busy} onClick={() => void push.disable()}>Ausschalten</Button>
+          ) : (
+            <Button size="sm" variant="primary" loading={push.busy} disabled={push.support === 'ios-install' || push.support === 'insecure' || push.permission === 'denied'} onClick={() => void enable()}>Einschalten</Button>
+          )}
+        </div>
+
+        <div>
+          <div className="mb-2 text-sm font-medium">Worüber möchtest du benachrichtigt werden?</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {Object.entries(NOTICE_KINDS).map(([k, v]) => (
+              <div key={k} className="rounded-xl border border-line/70 px-3 py-2">
+                <Switch label={v.label} description={v.description} checked={selected.includes(k)} onChange={() => toggleKind(k)} />
+              </div>
+            ))}
+          </div>
+          {push.pushActive && kinds && (
+            <Button className="mt-3" size="sm" variant="primary" loading={push.busy} onClick={() => void enable().then(() => setKinds(null))}>Auswahl speichern</Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <Button size="sm" disabled={!active} onClick={() => push.test().then(() => toast.success('Test gesendet')).catch(toast.error)}>Test senden</Button>
+          {install.state === 'prompt' && <Button size="sm" variant="ghost" icon={Smartphone} onClick={() => void install.install()}>Als App installieren</Button>}
+          {install.state === 'installed' && <Badge color="green">Als App installiert</Badge>}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function NotificationBell() {
   const { notices, unread, markAllRead, clear } = useNotices();
   const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const canMod = useCan('MODERATOR');
+  const push = usePush(useGuildId());
+  const notifyOff = canMod && !push.pushActive && !push.localActive && push.support !== 'unsupported';
   const ref = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const guildId = useGuildId();
@@ -139,13 +204,24 @@ export function NotificationBell() {
                 <button onClick={clear} className="rounded-lg px-2 py-1 text-xs text-fg-subtle hover:bg-panel-3 hover:text-fg">
                   Leeren
                 </button>
+                {canMod && (
+                  <button onClick={() => (setOpen(false), setSettings(true))} className="rounded-lg p-1.5 text-fg-subtle hover:bg-panel-3 hover:text-fg" title="Benachrichtigungen auf diesem Gerät">
+                    <Settings2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
+            {notifyOff && (
+              <button onClick={() => (setOpen(false), setSettings(true))} className="flex w-full items-center gap-3 border-b border-line bg-brand-500/[0.06] px-4 py-2.5 text-left text-sm hover:bg-brand-500/[0.1]">
+                <BellRing className="h-4 w-4 shrink-0 text-brand-300" />
+                <span className="flex-1">Benachrichtigungen auf dem Desktop / Handy aktivieren</span>
+              </button>
+            )}
             <div className="max-h-[420px] overflow-y-auto">
               {notices.length === 0 ? (
                 <div className="px-6 py-10 text-center text-sm text-fg-subtle">
                   <Bell className="mx-auto mb-3 h-8 w-8 opacity-40" />
-                  Keine Benachrichtigungen. Moderation, Tickets, Raids und Gewinnspiele erscheinen hier live.
+                  Keine Benachrichtigungen. Moderation, Tickets, Raids, Bewerbungen und Vorschläge erscheinen hier live.
                 </div>
               ) : (
                 notices.map((n) => {
@@ -179,6 +255,7 @@ export function NotificationBell() {
           </motion.div>
         )}
       </AnimatePresence>
+      {settings && <NotificationSettings onClose={() => (setSettings(false), void push.reload())} />}
     </div>
   );
 }
