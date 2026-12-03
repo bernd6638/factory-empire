@@ -12,16 +12,29 @@ describe('Benachrichtigungen', () => {
   });
   it('ignoriert Unwichtiges', () => {
     expect(toNotice('giveaway.updated', { ended: false })).toBeNull();
-    expect(toNotice('staff.application', { status: 'ACCEPTED' })).toBeNull();
+    expect(toNotice('staff.application', { status: 'PENDING' })).toBeNull();
     expect(toNotice('election.updated', { status: 'VOTING' })).toBeNull();
-    expect(toNotice('automation.run', { name: 'x' })).toBeNull();
     expect(toNotice('stats.tick', {})).toBeNull();
+    expect(toNotice('ticket.updated', { status: 'OPEN', number: 1 })).toBeNull();
     expect(toNotice('raid', null)).toBeNull();
   });
-  it('Standard-Push ohne Auto-Mod, alle Arten bekannt', () => {
-    expect(DEFAULT_PUSH_KINDS).not.toContain('automod');
-    for (const k of DEFAULT_PUSH_KINDS) expect(NOTICE_KIND_KEYS).toContain(k);
+  it('Standard: wirklich alle Arten', () => {
+    expect(DEFAULT_PUSH_KINDS).toEqual(NOTICE_KIND_KEYS);
     expect(NOTICE_EVENT_TYPES).toContain('raid');
+    expect(NOTICE_EVENT_TYPES).toContain('log');
+  });
+  it('jede Bot-Aktion wird gemeldet', () => {
+    expect(toNotice('member.join', { displayName: 'Max', memberCount: 112 })).toMatchObject({ kind: 'members', body: 'Max ist beigetreten (112 Mitglieder)' });
+    expect(toNotice('level.up', { username: 'Lea', level: 5 })).toMatchObject({ kind: 'community', body: 'Lea ist jetzt Level 5' });
+    expect(toNotice('automation.run', { name: 'Begrüßung' })).toMatchObject({ kind: 'automation' });
+    expect(toNotice('automation.run', { name: 'x', error: 'kaputt' })).toMatchObject({ kind: 'system' });
+    expect(toNotice('ticket.updated', { status: 'CLOSED', number: 4 })).toMatchObject({ kind: 'ticket', title: 'Ticket #4 geschlossen' });
+    expect(toNotice('poll.updated', { status: 'ENDED' })).toMatchObject({ kind: 'election' });
+    expect(toNotice('log', { category: 'messages', type: 'message_delete', summary: 'Nachricht von Max gelöscht' })).toMatchObject({ kind: 'log', body: 'Nachricht von Max gelöscht' });
+    expect(toNotice('log', { category: 'server', type: 'bot_message', summary: 'Nachricht als Bot gesendet' })).toMatchObject({ kind: 'log' });
+  });
+  it('keine doppelten Meldungen aus dem Protokoll', () => {
+    for (const type of ['BAN', 'mod_action', 'member_join', 'giveaway', 'election', 'automod', 'raid']) expect(toNotice('log', { category: 'moderation', type, summary: 'x' })).toBeNull();
   });
 });
 

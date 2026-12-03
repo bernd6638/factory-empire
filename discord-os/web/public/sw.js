@@ -1,5 +1,5 @@
 /* Discord OS – Service Worker: App-Installation, Offline-Hinweis und Push-Benachrichtigungen. */
-const CACHE = 'dos-shell-v1';
+const CACHE = 'dos-shell-v2';
 const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/badge-96.png', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -46,22 +46,19 @@ self.addEventListener('push', (event) => {
   } catch {
     data = { title: 'Discord OS', body: event.data ? event.data.text() : '' };
   }
+  // Immer eine sichtbare Benachrichtigung zeigen – auch wenn das Dashboard offen ist.
+  // (iPhone/Safari beendet Push sonst nach wenigen „stillen“ Nachrichten.)
   event.waitUntil(
-    (async () => {
-      // Ist das Dashboard dieses Servers gerade sichtbar, zeigt es die Meldung selbst an (Glocke)
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const visible = windows.some((w) => w.visibilityState === 'visible' && data.guildId && new URL(w.url).pathname.startsWith(`/guild/${data.guildId}`));
-      if (visible && data.kind !== 'test') return;
-      await self.registration.showNotification(data.title || 'Discord OS', {
-        body: [data.guildName, data.body].filter(Boolean).join(' · '),
-        icon: '/icons/icon-192.png',
-        badge: '/icons/badge-96.png',
-        tag: data.tag,
-        renotify: data.kind === 'raid',
-        requireInteraction: data.kind === 'raid',
-        data: { url: data.url || '/servers' },
-      });
-    })(),
+    self.registration.showNotification(data.title || 'Discord OS', {
+      body: [data.guildName, data.body].filter(Boolean).join(' · '),
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
+      tag: data.tag,
+      renotify: data.kind === 'raid',
+      requireInteraction: data.kind === 'raid',
+      timestamp: Date.now(),
+      data: { url: data.url || '/servers' },
+    }),
   );
 });
 

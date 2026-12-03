@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertOctagon, Bell, BellRing, CheckCheck, FileText, Gavel, Gift, Lightbulb, Settings2, ShieldAlert, Smartphone, Ticket, Vote, Workflow, type LucideIcon } from 'lucide-react';
+import { AlertOctagon, Bell, BellRing, CheckCheck, Cog, FileText, Gavel, Gift, Heart, Lightbulb, Mic, Rss, ScrollText, Settings2, ShieldAlert, Smartphone, Ticket, UserPlus, Vote, Workflow, type LucideIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { NOTICE_EVENT_TYPES, NOTICE_KINDS, toNotice, type NoticeKind } from '@shared/notices';
@@ -31,6 +31,12 @@ const ICONS: Record<NoticeKind, { icon: LucideIcon; tone: string }> = {
   suggestion: { icon: Lightbulb, tone: 'text-amber-300 bg-amber-500/10 ring-amber-500/25' },
   application: { icon: FileText, tone: 'text-emerald-300 bg-emerald-500/10 ring-emerald-500/25' },
   election: { icon: Vote, tone: 'text-brand-300 bg-brand-500/10 ring-brand-500/25' },
+  members: { icon: UserPlus, tone: 'text-emerald-300 bg-emerald-500/10 ring-emerald-500/25' },
+  community: { icon: Heart, tone: 'text-pink-300 bg-pink-500/10 ring-pink-500/25' },
+  voice: { icon: Mic, tone: 'text-electric-400 bg-electric-500/10 ring-electric-500/25' },
+  feeds: { icon: Rss, tone: 'text-amber-300 bg-amber-500/10 ring-amber-500/25' },
+  system: { icon: Cog, tone: 'text-red-300 bg-red-500/10 ring-red-500/25' },
+  log: { icon: ScrollText, tone: 'text-fg-muted bg-white/5 ring-white/10' },
 };
 
 interface Ctx {
@@ -71,8 +77,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (ev.guildId !== guildId) return;
     const n = toNotice(ev.type, ev.data);
     if (!n) return;
-    // Dashboard im Hintergrund und kein Push aktiv → Browser-Benachrichtigung direkt anzeigen
-    if (document.hidden) void showLocalNotification(n.title, n.body, `/guild/${guildId}/${n.link ?? ''}`);
+    // Ohne Push (eingeschränkter Modus): Browser-Benachrichtigung direkt aus dem offenen Dashboard
+    void showLocalNotification(n.title, n.body, `/guild/${guildId}/${n.link ?? ''}`);
     setNotices((prev) => {
       const next = [{ ...n, at: ev.ts, id: `${ev.type}-${ev.ts}-${Math.random().toString(36).slice(2, 7)}`, read: false }, ...prev].slice(0, 50);
       persist(next);
@@ -146,7 +152,13 @@ export function NotificationSettings({ onClose }: { onClose: () => void }) {
         </div>
 
         <div>
-          <div className="mb-2 text-sm font-medium">Worüber möchtest du benachrichtigt werden?</div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="text-sm font-medium">Worüber möchtest du benachrichtigt werden?</div>
+            <div className="flex gap-1">
+              <Button size="sm" variant="ghost" onClick={() => setKinds(Object.keys(NOTICE_KINDS))}>Alle</Button>
+              <Button size="sm" variant="ghost" onClick={() => setKinds([])}>Keine</Button>
+            </div>
+          </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {Object.entries(NOTICE_KINDS).map(([k, v]) => (
               <div key={k} className="rounded-xl border border-line/70 px-3 py-2">
@@ -154,13 +166,20 @@ export function NotificationSettings({ onClose }: { onClose: () => void }) {
               </div>
             ))}
           </div>
-          {push.pushActive && kinds && (
+          {push.pushActive && kinds !== null && (
             <Button className="mt-3" size="sm" variant="primary" loading={push.busy} onClick={() => void enable().then(() => setKinds(null))}>Auswahl speichern</Button>
           )}
         </div>
 
+        {push.pushActive && push.info?.subscription && (
+          <div className="rounded-xl border border-line/70 px-3 py-2 text-xs text-fg-subtle">
+            Push-Dienst: <span className="text-fg-muted">{push.info.subscription.service?.includes('apple') ? 'Apple' : push.info.subscription.service?.includes('google') ? 'Google' : push.info.subscription.service?.includes('mozilla') ? 'Mozilla' : push.info.subscription.service}</span>
+            {' · '}zuletzt zugestellt: <span className="text-fg-muted">{push.info.subscription.lastSentAt ? relative(new Date(push.info.subscription.lastSentAt)) : 'noch nie'}</span>
+            {(push.info.subscription.failures ?? 0) > 0 && <span className="text-amber-300"> · {push.info.subscription.failures} Fehler</span>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <Button size="sm" disabled={!active} onClick={() => push.test().then(() => toast.success('Test gesendet')).catch(toast.error)}>Test senden</Button>
+          <Button size="sm" disabled={!active} onClick={() => push.test().then(() => (toast.success('Test gesendet – die Benachrichtigung sollte gleich erscheinen'), void push.reload())).catch(toast.error)}>Test senden</Button>
           {install.state === 'prompt' && <Button size="sm" variant="ghost" icon={Smartphone} onClick={() => void install.install()}>Als App installieren</Button>}
           {install.state === 'installed' && <Badge color="green">Als App installiert</Badge>}
         </div>
@@ -221,7 +240,7 @@ export function NotificationBell() {
               {notices.length === 0 ? (
                 <div className="px-6 py-10 text-center text-sm text-fg-subtle">
                   <Bell className="mx-auto mb-3 h-8 w-8 opacity-40" />
-                  Keine Benachrichtigungen. Moderation, Tickets, Raids, Bewerbungen und Vorschläge erscheinen hier live.
+                  Keine Benachrichtigungen. Jede Aktion des Bots erscheint hier live.
                 </div>
               ) : (
                 notices.map((n) => {

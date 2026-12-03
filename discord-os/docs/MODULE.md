@@ -232,32 +232,19 @@ Monats- und Jahresrückblick wie Spotify Wrapped. Das Dashboard („Server-Rück
 ## App & Benachrichtigungen
 
 - **Als App installieren:** Das Dashboard ist eine installierbare Web-App (PWA). Auf Android, Windows und Mac geht das über **Profilbild → App installieren** oder über das Installations-Symbol in der Adressleiste. Auf dem iPhone: Safari → Teilen → „Zum Home-Bildschirm“. Die App startet im Vollbild mit eigenem Symbol. Ohne Verbindung zeigt sie eine Offline-Seite.
-- **Benachrichtigungen (Desktop & Handy):** 🔔 Glocke → Zahnrad → „Einschalten“. Auch bei geschlossenem Dashboard kommen Benachrichtigungen zu Raids, Moderation, Tickets, Bewerbungen, Vorschlägen, Wahlergebnissen, Giveaways und fehlgeschlagenen Automatisierungen. Welche Arten du bekommst, wählst du selbst; Auto-Mod ist standardmäßig aus, weil es sehr viele Meldungen sein können. Ein Klick auf die Benachrichtigung öffnet die passende Seite.
-  - Ist das Dashboard des Servers gerade sichtbar, erscheint die Meldung nur in der Glocke, damit nichts doppelt kommt.
-  - Gesendet wird nur an Geräte von Moderatoren und Admins. Hat jemand ein Gerät 14 Tage lang nicht mit dem Dashboard geöffnet, bekommt es keine Benachrichtigungen mehr, bis es wieder geöffnet wird. So erhalten ehemalige Team-Mitglieder keine Meldungen mehr.
+- **Benachrichtigungen (Desktop & Handy):** 🔔 Glocke → Zahnrad → „Einschalten“. Du bekommst **jede Aktion des Bots**, auch wenn das Dashboard geschlossen oder gerade offen ist. Die Meldungen sind in Arten aufgeteilt, standardmäßig alle an:
+  - Raid-Alarm, Moderation, Auto-Mod, Tickets (neu/geschlossen)
+  - Team (Bewerbungen, Schichten, Aufgaben), Vorschläge
+  - Wahlen & Umfragen, Giveaways, Mitglieder (Beitritt, Abgang, Verifizierung)
+  - Community (Level-Ups, Reputation, Starboard, Economy), Voice, Feeds & Posts
+  - System (Backups, Fehler), Automatisierungen
+  - Server-Protokoll: alles andere, z. B. gelöschte Nachrichten, Rollen, Kanäle und Bot-Nachrichten
+
+  Kommen viele Ereignisse einer Art kurz hintereinander, werden sie zu einer Sammelmeldung „… (+N weitere)“ gebündelt, statt das Handy zu fluten. Ein Klick öffnet die passende Seite.
+  - „Test senden“ zeigt bei Problemen den genauen Grund an (z. B. abgelaufenes Gerät, Absender abgelehnt, kein Internet). Darunter stehen der Push-Dienst (Apple/Google/Mozilla) und der Zeitpunkt der letzten Zustellung.
+  - Gesendet wird nur an Geräte von Moderatoren und Admins. Hat jemand ein Gerät 14 Tage lang nicht mit dem Dashboard geöffnet, bekommt es keine Benachrichtigungen mehr, bis es wieder geöffnet wird.
   - Voraussetzung ist eine **https-Adresse** (z. B. die Tailscale-Adresse `https://…ts.net`). Auf dem iPhone funktioniert Push nur in der installierten App (iOS 16.4 oder neuer).
-  - Die nötigen Schlüssel (VAPID) erzeugt Discord OS beim ersten Start selbst und speichert sie in der Datenbank. Wer eigene verwenden will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY` in der `.env`.
-
-## Pings (wer wird erwähnt?)
-
-Überall, wo der Bot aus dem Dashboard heraus etwas postet, gibt es dieselbe Auswahl **„Wer soll gepingt werden?“**:
-
-- **@everyone / @here / keins**
-- **beliebig viele Rollen**
-- **einzelne Mitglieder** (Suche nach Name)
-
-Gepingt wird genau die Auswahl, andere Erwähnungen im Text lösen keinen Ping aus. Die Auswahl gibt es an diesen Stellen:
-
-- **Nachrichten/Ankündigungen:** pro Nachricht. Zusätzlich lässt sich einstellen, ob selbst geschriebene @Erwähnungen im Text pingen.
-- **Tickets:**
-  - bei jedem neuen Ticket (zusätzlich zu den Support-Rollen) und pro Kategorie
-  - beim Antworten aus dem Dashboard über das @-Symbol neben dem Senden-Knopf
-- **Giveaways, Umfragen, Wahlen & Beschlüsse:** beim Erstellen, vorbelegt mit dem Standard aus den Einstellungen des Moduls
-- **Social Feed:** pro Feed
-- **Server-Rückblick:** beim Posten und als Standard für den automatischen Rückblick
-- **Automatisierungen:** bei den Aktionen „Nachricht senden“ und „Umfrage senden“
-
-Für @everyone, @here und Rollen, die nicht erwähnbar sind, braucht der Bot die Berechtigung „@everyone, @here und alle Rollen erwähnen“. Das Dashboard weist darauf hin, wenn sie fehlt. Bisherige Einstellungen mit einer einzelnen Ping-Rolle werden automatisch übernommen.
+  - Die nötigen Schlüssel (VAPID) erzeugt Discord OS beim ersten Start selbst. Optional in der `.env`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` und `VAPID_SUBJECT` (z. B. `mailto:du@mail.de`).
 
 ## Control Center
 

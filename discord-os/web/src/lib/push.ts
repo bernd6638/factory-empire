@@ -11,7 +11,7 @@ export interface PushInfo {
   publicKey: string;
   kinds: Record<string, { label: string; description: string }>;
   defaultKinds: string[];
-  subscription: { active: boolean; kinds: string[]; guilds: number } | null;
+  subscription: { active: boolean; kinds: string[]; guilds: number; service?: string; lastSentAt?: string | null; failures?: number } | null;
 }
 
 const LOCAL_KEY = 'dos:desktop-notify';
@@ -94,20 +94,30 @@ export function usePush(guildId: string) {
     try {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') throw new Error('Benachrichtigungen wurden im Browser blockiert. Erlaube sie über das Schloss-Symbol links neben der Adresse.');
-      if (support === 'ok' && info) {
-        try {
-          const reg = await serviceWorker();
-          if (!reg) throw new Error('Service Worker nicht verfügbar');
-          await navigator.serviceWorker.ready;
-          const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(info.publicKey) }));
-          await api.post(`/guilds/${guildId}/push/subscribe`, { subscription: sub.toJSON(), kinds });
-          setLocalNotify(false);
-          setLocal(false);
-          await load();
-          return 'push' as const;
-        } catch {
-          /* Push nicht möglich → lokaler Modus */
+      if (support === 'ok') {
+        // Push wird unterstützt → Fehler anzeigen statt still auf den eingeschränkten Modus auszuweichen
+        if (!info) throw new Error('Die Push-Einstellungen konnten nicht geladen werden. Für Benachrichtigungen brauchst du mindestens Moderator-Rechte.');
+        const reg = await serviceWorker();
+        if (!reg) throw new Error('Der Service Worker konnte nicht gestartet werden. Lade die Seite neu und versuche es nochmal.');
+        await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        // Abo mit altem Schlüssel (z. B. nach Neuinstallation) erneuern
+        const key = keyToBytes(info.publicKey);
+        const current = sub?.options?.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
+        if (sub && current && (current.length !== key.length || current.some((b, i) => b !== key[i]))) {
+          await sub.unsubscribe().catch(() => undefined);
+          sub = null;
         }
+        try {
+          sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        } catch (err) {
+          throw new Error(`Das Gerät hat die Anmeldung für Push abgelehnt (${(err as Error)?.message ?? err}). Auf dem iPhone: App vom Home-Bildschirm öffnen, nicht in Safari.`);
+        }
+        await api.post(`/guilds/${guildId}/push/subscribe`, { subscription: sub.toJSON(), kinds });
+        setLocalNotify(false);
+        setLocal(false);
+        await load();
+        return 'push' as const;
       }
       setLocalNotify(true);
       setLocal(true);

@@ -317,6 +317,19 @@ describe.skipIf(!run)('API (End-to-End)', () => {
     expect(await dispatch(guildId, { kind: 'automod', title: 'x', body: 'y' })).toBe(0);
     await dispatch(guildId, { kind: 'raid', title: 'Raid', body: 'Test' });
     expect((await prisma.pushSubscription.findUnique({ where: { endpoint } }))!.failures).toBe(1);
+    // Test-Nachricht liefert eine verständliche Fehlermeldung
+    const test = await req('POST', `/guilds/${guildId}/push/test`, { endpoint });
+    expect(test.status).toBe(502);
+    expect(test.body.error).toMatch(/Push-Dienst/);
+    // Kurz hintereinander: zweite Meldung wird gebündelt statt sofort gesendet
+    const { clearPushQueue } = await import('../src/api/push');
+    await req('POST', `/guilds/${guildId}/push/subscribe`, { subscription: { endpoint, keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } } });
+    expect((await req('GET', `/guilds/${guildId}/push?endpoint=${encodeURIComponent(endpoint)}`)).body.subscription.kinds.length).toBeGreaterThan(10);
+    const before = (await prisma.pushSubscription.findUnique({ where: { endpoint } }))!.failures;
+    await dispatch(guildId, { kind: 'log', title: 'a', body: '' });
+    await dispatch(guildId, { kind: 'log', title: 'b', body: '' });
+    expect((await prisma.pushSubscription.findUnique({ where: { endpoint } }))!.failures).toBe(before + 1);
+    clearPushQueue();
     expect((await req('POST', `/guilds/${guildId}/push/subscribe`, { subscription: { endpoint: 'http://unsicher.example/x', keys: { p256dh: 'aaaaaaaaaaaa', auth: 'aaaaaaaaaa' } } })).status).toBe(400);
     expect((await req('POST', `/guilds/${guildId}/push/unsubscribe`, { endpoint })).status).toBe(200);
     expect(await prisma.pushSubscription.findUnique({ where: { endpoint } })).toBeNull();

@@ -4,7 +4,7 @@ import { prisma } from '../../shared/prisma';
 import { NOTICE_KIND_KEYS, NOTICE_KINDS, DEFAULT_PUSH_KINDS } from '../../shared/notices';
 import { guildAccess } from '../access';
 import { HttpError, validate } from '../http';
-import { sendTo, vapidKeys } from '../push';
+import { sendDetailed, vapidKeys } from '../push';
 
 /** Push-Benachrichtigungen für dieses Gerät und diesen Server (ab Moderator). */
 export const pushRouter = Router({ mergeParams: true });
@@ -24,7 +24,7 @@ pushRouter.get('/', guildAccess('MODERATOR'), async (req, res) => {
     publicKey: (await vapidKeys()).publicKey,
     kinds: NOTICE_KINDS,
     defaultKinds: DEFAULT_PUSH_KINDS,
-    subscription: sub ? { active: sub.guildIds.includes(req.guildId!), kinds: sub.kinds.length ? sub.kinds : NOTICE_KIND_KEYS, guilds: sub.guildIds.length } : null,
+    subscription: sub ? { active: sub.guildIds.includes(req.guildId!), kinds: sub.kinds.length ? sub.kinds : NOTICE_KIND_KEYS, guilds: sub.guildIds.length, service: new URL(sub.endpoint).hostname, lastSentAt: sub.lastSentAt, failures: sub.failures } : null,
   });
 });
 
@@ -34,12 +34,14 @@ pushRouter.post('/subscribe', guildAccess('MODERATOR'), async (req, res) => {
   const existing = await prisma.pushSubscription.findUnique({ where: { endpoint: body.subscription.endpoint } });
   // Ein Gerät, das vorher jemand anderem gehörte, startet ohne dessen Server
   const guildIds = existing && existing.userId === userId ? [...new Set([...existing.guildIds, req.guildId!])] : [req.guildId!];
+  // Alles ausgewählt → leer speichern, dann gelten auch künftige neue Arten automatisch
+  if (NOTICE_KIND_KEYS.every((k) => body.kinds.includes(k))) body.kinds = [];
   const sub = await prisma.pushSubscription.upsert({
     where: { endpoint: body.subscription.endpoint },
     create: { userId, endpoint: body.subscription.endpoint, p256dh: body.subscription.keys.p256dh, auth: body.subscription.keys.auth, userAgent: String(req.headers['user-agent'] ?? '').slice(0, 200), guildIds, kinds: body.kinds },
     update: { userId, p256dh: body.subscription.keys.p256dh, auth: body.subscription.keys.auth, guildIds, kinds: body.kinds, verifiedAt: new Date(), failures: 0 },
   });
-  res.status(201).json({ active: true, kinds: sub.kinds, guilds: sub.guildIds.length });
+  res.status(201).json({ active: true, kinds: sub.kinds.length ? sub.kinds : NOTICE_KIND_KEYS, guilds: sub.guildIds.length });
 });
 
 /** Beim Öffnen des Dashboards: Zugriff bestätigen, damit das Gerät weiter Benachrichtigungen bekommt. */
@@ -65,7 +67,7 @@ pushRouter.post('/test', guildAccess('MODERATOR'), async (req, res) => {
   const body = validate(z.object({ endpoint }), req.body);
   const sub = await own(req.session.user!.id, body.endpoint);
   if (!sub) throw new HttpError(404, 'Dieses Gerät ist nicht angemeldet.', 'NOT_FOUND');
-  const ok = await sendTo(sub, { title: '🔔 Test-Benachrichtigung', body: 'Push funktioniert! So erfährst du sofort von Raids, Tickets und Bewerbungen.', url: `/guild/${req.guildId}`, tag: `test:${Date.now()}`, kind: 'test', guildId: req.guildId!, guildName: null });
-  if (!ok) throw new HttpError(502, 'Der Push-Dienst des Browsers hat die Nachricht abgelehnt. Melde das Gerät ab und wieder an.', 'PUSH_FAILED');
-  res.json({ ok: true });
+  const r = await sendDetailed(sub, { title: '🔔 Test-Benachrichtigung', body: 'Push funktioniert! Ab jetzt bekommst du jede Aktion des Bots mit.', url: `/guild/${req.guildId}`, tag: `test:${Date.now()}`, kind: 'test', guildId: req.guildId!, guildName: null });
+  if (!r.ok) throw new HttpError(502, r.error ?? 'Der Push-Dienst hat die Nachricht abgelehnt.', 'PUSH_FAILED');
+  res.json({ ok: true, service: new URL(sub.endpoint).hostname });
 });

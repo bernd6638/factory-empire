@@ -29,7 +29,8 @@ export async function vapidKeys() {
       keys = JSON.parse(saved!.value) as { publicKey: string; privateKey: string };
     }
   }
-  const subject = e.PUBLIC_URL.startsWith('https://') ? e.PUBLIC_URL : 'mailto:discord-os@localhost';
+  // Apple verlangt eine gültige https-Adresse oder E-Mail als Absender-Angabe
+  const subject = e.VAPID_SUBJECT ?? (e.PUBLIC_URL.startsWith('https://') ? e.PUBLIC_URL : 'mailto:admin@example.com');
   webpush.setVapidDetails(subject, keys.publicKey, keys.privateKey);
   return keys;
 }
@@ -46,22 +47,43 @@ export interface PushPayload {
 
 type Sub = { id: number; endpoint: string; p256dh: string; auth: string };
 
+export interface SendResult {
+  ok: boolean;
+  status?: number;
+  error?: string;
+}
+
+/** Verständliche Erklärung für Fehler der Push-Dienste (Apple, Google, Mozilla). */
+export function explainPushError(status: number | undefined, body: string): string {
+  if (status === 404 || status === 410) return 'Das Gerät ist nicht mehr angemeldet (abgelaufen). Bitte Benachrichtigungen auf dem Gerät neu einschalten.';
+  if (status === 403 || /BadJwtToken|VapidPkHashMismatch|InvalidProviderToken/i.test(body)) return 'Der Push-Dienst lehnt die Absender-Kennung ab. Bitte auf dem Gerät aus- und wieder einschalten. Hilft das nicht, in der .env VAPID_SUBJECT=mailto:deine@mail.de setzen.';
+  if (status === 413) return 'Die Nachricht war zu groß.';
+  if (status === 429) return 'Zu viele Nachrichten – der Push-Dienst bremst kurz.';
+  if (!status) return `Push-Dienst nicht erreichbar (${body || 'keine Verbindung'}). Hat der Server Internet?`;
+  return `Push-Dienst antwortet mit Fehler ${status}${body ? `: ${body.slice(0, 120)}` : ''}`;
+}
+
 /** Sendet an ein Gerät. Abgelaufene Abos werden entfernt. */
 export async function sendTo(sub: Sub, payload: PushPayload): Promise<boolean> {
+  return (await sendDetailed(sub, payload)).ok;
+}
+
+export async function sendDetailed(sub: Sub, payload: PushPayload): Promise<SendResult> {
   await vapidKeys();
   try {
     await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: payload.kind === 'raid' ? 'high' : 'normal', timeout: 10_000 });
     await prisma.pushSubscription.update({ where: { id: sub.id }, data: { lastSentAt: new Date(), failures: 0 } }).catch(() => undefined);
-    return true;
+    return { ok: true };
   } catch (err: any) {
-    const status = Number(err?.statusCode ?? 0);
+    const status = Number(err?.statusCode ?? 0) || undefined;
+    const body = String(err?.body ?? err?.message ?? '').trim();
     if (status === 404 || status === 410) await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => undefined);
     else {
       const row = await prisma.pushSubscription.update({ where: { id: sub.id }, data: { failures: { increment: 1 } } }).catch(() => null);
       if (row && row.failures >= 10) await prisma.pushSubscription.delete({ where: { id: sub.id } }).catch(() => undefined);
     }
-    log.debug({ status, err: err?.message }, 'Push fehlgeschlagen');
-    return false;
+    log.warn({ status, body: body.slice(0, 200) }, 'Push fehlgeschlagen');
+    return { ok: false, status, error: explainPushError(status, body) };
   }
 }
 
@@ -74,9 +96,13 @@ async function guildName(id: string) {
   return g?.name ?? '';
 }
 
-/** Drosselung pro Gerät und Art, damit z. B. Auto-Mod-Wellen das Handy nicht fluten. */
+/**
+ * Bündelung pro Gerät und Art: Kommen viele Ereignisse kurz hintereinander (z. B. Auto-Mod-Welle, viele Level-Ups),
+ * wird nichts verschluckt, sondern nach Ablauf des Fensters eine Sammelmeldung „+N weitere“ geschickt.
+ */
 const lastSent = new Map<string, number>();
-const THROTTLE_MS: Record<string, number> = { automod: 60_000, mod: 5_000 };
+const pending = new Map<string, { count: number; last: NoticeData; timer: NodeJS.Timeout }>();
+export const THROTTLE_MS: Record<string, number> = { automod: 20_000, log: 8_000, community: 8_000, members: 4_000, voice: 5_000, automation: 5_000, mod: 2_000 };
 
 export async function dispatch(guildId: string, notice: NoticeData, at = Date.now()) {
   const subs = await prisma.pushSubscription.findMany({
@@ -98,12 +124,39 @@ export async function dispatch(guildId: string, notice: NoticeData, at = Date.no
   for (const s of subs) {
     const key = `${s.id}:${notice.kind}`;
     const wait = THROTTLE_MS[notice.kind] ?? 0;
-    if (wait && at - (lastSent.get(key) ?? 0) < wait) continue;
+    const since = at - (lastSent.get(key) ?? 0);
+    if (wait && since < wait) {
+      // Im Bündelungsfenster: merken und später gesammelt schicken
+      const p = pending.get(key);
+      if (p) {
+        p.count++;
+        p.last = notice;
+      } else {
+        const timer = setTimeout(() => {
+          const item = pending.get(key);
+          pending.delete(key);
+          if (!item) return;
+          lastSent.set(key, Date.now());
+          const title = item.count === 1 ? item.last.title : `${item.last.title} (+${item.count - 1} weitere)`;
+          void sendTo(s, { ...payload, title, body: item.last.body, url: `/guild/${guildId}/${item.last.link ?? ''}`, tag: `${guildId}:${notice.kind}:${Date.now()}` });
+        }, wait - since);
+        timer.unref?.();
+        pending.set(key, { count: 1, last: notice, timer });
+      }
+      continue;
+    }
     lastSent.set(key, at);
     if (await sendTo(s, payload)) sent++;
   }
   if (lastSent.size > 10_000) lastSent.clear();
   return sent;
+}
+
+/** Für Tests: offene Sammelmeldungen verwerfen. */
+export function clearPushQueue() {
+  for (const p of pending.values()) clearTimeout(p.timer);
+  pending.clear();
+  lastSent.clear();
 }
 
 /** Leitet relevante Live-Ereignisse als Push weiter. */
