@@ -1,0 +1,30 @@
+# Lädt die Godot-Version (vom Branch "godot") als eigenes GitHub-Release hoch.
+# Die Python-Version bleibt das "neueste" Release; die Godot-Version hat den Tag godot-v<VERSION>.
+name: Godot-Version veröffentlichen
+
+on:
+  push:
+    branches: [godot]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: godot
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION="$(cat VERSION)"
+          ls -la FactoryEmpire-Godot-*
+          gh release delete "godot-v$VERSION" --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create "godot-v$VERSION" FactoryEmpire-Godot-* -R "$GITHUB_REPOSITORY" --target main --latest=false \
+            --title "Factory Empire $VERSION – Godot-Version (Beta)" \
+            --notes-file NOTES.md
