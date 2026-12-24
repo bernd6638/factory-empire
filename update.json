@@ -1,11 +1,18 @@
 {
- "version": "2.19.0",
+ "version": "2.19.1",
  "runtime": 1,
- "url": "https://raw.githubusercontent.com/bernd6638/factory-empire/main/updates/factory_empire_app_2.19.0.zip",
- "sha256": "bc0592881fb427932b6360aa3149d37ed3382ab54c9f87c551c91bea57e3e5de",
- "size": 8644763,
+ "url": "https://raw.githubusercontent.com/bernd6638/factory-empire/main/updates/factory_empire_app_2.19.1.zip",
+ "sha256": "afaf6691453942799d1b3c7020038f72627376f8227e3a49b53f5d3ccf2adb54",
+ "size": 8671836,
  "download_page": "https://github.com/bernd6638/factory-empire",
  "notes": [
+  [
+   "2.19.1",
+   [
+    "Bildverbesserung: Störmuster im Himmel bei flacher Kamera behoben",
+    "Spielstände sind jetzt zukunftssicher: Die Erzfelder werden mitgespeichert"
+   ]
+  ],
   [
    "2.19.0",
    [
@@ -71,12 +78,6 @@
   ],
   [
    "2.15.3",
-   [
-    "Kleine Verbesserungen und Fehlerbehebungen"
-   ]
-  ],
-  [
-   "2.15.2",
    [
     "Kleine Verbesserungen und Fehlerbehebungen"
    ]
